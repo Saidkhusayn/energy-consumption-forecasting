@@ -1,0 +1,54 @@
+# Python cache and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Test, coverage, and build artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Jupyter artifacts
+.ipynb_checkpoints/
+
+# Project data.
+# Raw and cleaned utility data can contain consumer-level IDs, balances, payments,
+# and usage patterns. Keep real CSVs outside Git and share them through a private
+# cloud folder instead.
+data/**/*.csv
+data/*.csv
+!data/README.md
+
+# Generated analysis outputs.
+# Some reports include consumer IDs, so results are ignored by default too.
+consumption_results/**/*.csv
+consumption_results/*.csv
+!consumption_results/README.md
+
+# Logs and temporary outputs
+*.log
+tmp/
+temp/

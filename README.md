@@ -1,0 +1,71 @@
+# Energy Consumption Forecasting
+
+This project loads utility CSV files and builds a daily system-level electricity consumption series from cumulative meter readings.
+
+The GitHub repo should contain the code and documentation. The real CSV files should stay outside Git and be shared with the team through a private cloud folder.
+
+## What Goes In Git
+
+Commit these:
+
+- Python scripts
+- README files and project notes
+- `requirements.txt`
+- Small anonymized sample data, only if the team intentionally creates it
+
+Do not commit these by default:
+
+- Raw CSV files in `data/`
+- Cleaned or processed CSV files that still contain real consumer-level data
+- Generated result CSVs in `consumption_results/`
+- Local virtual environments such as `venv/` or `.venv/`
+
+The `.gitignore` is set up for this workflow.
+
+## Data Workflow
+
+Each teammate should get the same CSV files from the shared cloud folder and place them in `data/`.
+
+Expected local files:
+
+```text
+data/meter_readings_*.csv
+data/account_balances_*.csv
+data/confirmed_payments_*.csv
+```
+
+Cleaned data should also stay out of Git unless it is clearly anonymized or fully aggregated. Some generated outputs are safe-looking at first, but anomaly reports can include `consumer_id`, so this repo ignores all result CSVs by default.
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Usage
+
+Load the raw datasets:
+
+```bash
+python load_energy_data.py
+```
+
+Build the daily and monthly consumption outputs:
+
+```bash
+python build_daily_system_consumption.py
+```
+
+Outputs are written to `consumption_results/`.
+
+## Before Sharing
+
+Before the first push, run:
+
+```bash
+git status --ignored
+```
+
+The real CSV files, `venv/`, cache folders, and generated result CSVs should appear as ignored files, not files ready to commit.
