@@ -60,6 +60,29 @@ python build_daily_system_consumption.py
 
 Outputs are written to `consumption_results/`.
 
+## Running Notebooks
+
+Use the project virtual environment:
+
+```bash
+source .venv/bin/activate
+jupyter notebook
+```
+
+Then open:
+
+```text
+notebooks/01_daily_consumption_eda.ipynb
+```
+
+If VS Code asks for an interpreter, choose:
+
+```text
+.venv/bin/python
+```
+
+The first notebook uses `data/processed/daily_system_consumption_v1.csv`. If that file is missing, run `build_daily_system_consumption.py` and copy the generated daily file into `data/processed/`.
+
 ## Before Sharing
 
 Before the first push, run:

@@ -1,14 +1,4 @@
-"""
-Load the project's raw energy CSV datasets.
-
-The data folder contains three raw dataset families:
-- meter_readings_*.csv: cumulative meter readings by consumer and date
-- account_balances_*.csv: balance movements by consumer and monthly period
-- confirmed_payments_*.csv: confirmed consumer payments
-"""
-
 from pathlib import Path
-
 import pandas as pd
 
 

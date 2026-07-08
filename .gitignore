@@ -17,7 +17,8 @@ ENV/
 # OS and editor files
 .DS_Store
 .idea/
-.vscode/
+.vscode/*
+!.vscode/settings.json
 *.swp
 *.swo
 
@@ -33,6 +34,9 @@ dist/
 
 # Jupyter artifacts
 .ipynb_checkpoints/
+.jupyter/
+.local/
+.matplotlib/
 
 # Project data.
 # Raw and cleaned utility data can contain consumer-level IDs, balances, payments,

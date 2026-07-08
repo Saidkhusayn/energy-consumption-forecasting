@@ -1,2 +1,5 @@
+ipykernel>=7.0
+matplotlib>=3.10
+notebook>=7.0
 numpy>=1.26
 pandas>=2.2

@@ -9,7 +9,6 @@ Assumptions:
 - Negative deltas and duplicate consumer-date records are flagged and excluded from the
   first clean daily series. They are written to separate reports for review.
 
-Run from the project root, or edit INPUT_DIR.
 """
 
 from pathlib import Path
