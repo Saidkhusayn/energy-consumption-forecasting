@@ -60,6 +60,26 @@ python build_daily_system_consumption.py
 
 Outputs are written to `consumption_results/`.
 
+Create exploratory chart PNGs from the daily system consumption output:
+
+```bash
+python create_eda_charts.py
+```
+
+or:
+
+```bash
+.venv/bin/python create_eda_charts.py
+```
+
+`create_eda_charts.py` reads `consumption_results/daily_system_consumption_v1.csv`. That CSV must exist locally, but it is ignored by Git. The script saves PNG charts into `notebooks/figures/`:
+
+- `daily_total_consumption.png`
+- `rolling_average_7_day.png`
+- `rolling_average_30_day.png`
+- `monthly_average_consumption.png`
+- `weekday_average_consumption.png`
+
 ## Running Notebooks
 
 Use the project virtual environment:
