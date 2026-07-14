@@ -9,6 +9,8 @@ daily_consumption_features.csv
 consumer_profiles.csv
 daily_consumption_by_segment.csv
 monthly_consumption_by_segment.csv
+daily_consumption_weather.csv
+daily_segment_weather.csv
 ```
 
 Additional files contain system summaries and data-quality review records. See `docs/data-dictionary.md` for their columns and privacy level.

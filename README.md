@@ -10,8 +10,9 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
 - Low-, medium-, and high-use consumer segments tracked over time
+- Temperature bands, heating/cooling signals, and segment sensitivity
 - Data-quality reports for duplicates, negative deltas, long gaps, and low coverage
-- A date-based feature table ready to join with future Uzbekistan holiday or weather data
+- A date-based feature table ready to join with future Uzbekistan holiday data
 
 ## Repository Layout
 
@@ -70,9 +71,10 @@ Open them in numerical order. In VS Code, select `.venv/bin/python` if prompted 
 data/raw/meter_readings_*.csv
 data/raw/account_balances_*.csv
 data/raw/confirmed_payments_*.csv
+data/raw/weather_daily_*.csv
 ```
 
-Only meter readings are required by the current EDA pipeline. Balance and payment files are loaded by the package but are reserved for later analyses. See [data/README.md](data/README.md) for the team data workflow.
+Only meter readings are required by the base EDA pipeline. Weather is optional; when present, it creates the temperature-analysis outputs. Balance and payment files are reserved for later analyses. See [data/README.md](data/README.md) for the team data workflow.
 
 ## Common Commands
 
@@ -109,6 +111,8 @@ Deleting an optional cache is safe. It may reappear the next time the related to
 Cumulative meter readings are converted into interval consumption by subtracting consecutive readings for each consumer. When readings are several days apart, the interval total is distributed evenly across those days. Duplicate consumer-date rows and negative deltas are excluded and written to review reports.
 
 The first 30 days are marked as pipeline warm-up because earlier readings are unavailable. Spike/drop labels are review candidates, not confirmed demand events. Full definitions and limitations are in [docs/analysis-methods.md](docs/analysis-methods.md).
+
+The provided weather file covers every project date and its standard temperature fields are interpreted as Celsius. Its exact station/location and original source are not embedded in the export; confirm that provenance before using weather features for production forecasting.
 
 ## Data and Git
 

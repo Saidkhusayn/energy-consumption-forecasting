@@ -52,8 +52,21 @@ Each consumer's average daily use is total valid interval consumption divided by
 
 Fixed segments allow meaningful comparisons over time. They are descriptive consumption groups, not income, tariff, or payment-risk categories.
 
-## Future Holiday and Weather Data
+## Temperature Analysis
 
-`daily_consumption_features.csv` provides one ISO date row per day plus calendar fields. Future Uzbekistan holiday and temperature tables should retain their source metadata, normalize to the same daily date key, and join on `date` only after location coverage and timezone are verified.
+The provided weather series has one complete row for every date from 2022-01-01 through 2024-12-31. Standard `tavg`, `tmin`, and `tmax` fields are interpreted as degrees Celsius. The export does not embed its exact station/location or original source; those must be confirmed before production forecasting.
+
+Primary temperature charts exclude pipeline warm-up and low-reporting days. They compare:
+
+- Average consumption across cold (below 5 C), cool (5-15 C), mild (15-25 C), and hot (25 C or above) days.
+- Consumption deviation from its trailing 30-day average, reducing long seasonal trend effects.
+- Exploratory heating degrees below 18 C and cooling degrees above 22 C.
+- Average daily consumption per contributing consumer for each stable segment.
+
+Temperature response is expected to be nonlinear, so a single Pearson correlation is not treated as the main conclusion. The notebook includes a quadratic descriptive fit and temperature-bin averages. These describe association, not causation.
+
+## Future Holiday Data
+
+`daily_consumption_features.csv` provides one ISO date row per day plus calendar fields. Future Uzbekistan holiday tables should retain source metadata and normalize to the same `date` key.
 
 Do not interpret weather correlation as causation without controlling for seasonality, long-term trend, reporting coverage, and holidays.

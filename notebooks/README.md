@@ -5,6 +5,7 @@ Run `energy-analysis` before opening the notebooks, then execute them in order:
 1. `01_system_consumption_trends.ipynb` - rolling, monthly, seasonal, year, and weekday patterns
 2. `02_spike_drop_detection.ipynb` - anomaly candidates and reporting coverage
 3. `03_consumer_segments.ipynb` - stable use categories and their changes over time
+4. `04_temperature_effects.ipynb` - system and consumer-segment response to temperature
 
 The notebooks expect `data/processed/` below the repository root and work whether Jupyter starts from the root or from `notebooks/`.
 

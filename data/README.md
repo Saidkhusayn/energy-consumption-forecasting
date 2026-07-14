@@ -16,6 +16,7 @@ Place these source families in `data/raw/`:
 meter_readings_*.csv
 account_balances_*.csv
 confirmed_payments_*.csv
+weather_daily_*.csv
 ```
 
 Keep source filenames unchanged. The loader uses the filename patterns to combine date-partitioned files and records each source filename for traceability.

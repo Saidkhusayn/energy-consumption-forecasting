@@ -7,6 +7,7 @@
 | Meter readings | `consumer_id`, `reading_date`, `reading` | Cumulative readings; multiple date-partitioned files |
 | Account balances | `consumer_id`, `period`, `balance_in`, `balance_out` | The loader corrects the legacy `pLoadingeriod` header |
 | Confirmed payments | `consumer_id`, `amount`, `payment_date` | A second source identifier may remain as `consumer_id__1` |
+| Daily weather | `date`, `tavg`, `tmin`, `tmax` | Temperatures interpreted as Celsius; exact station/location not embedded |
 
 Every source table receives a `source_file` column. Headers are trimmed and normalized before files are combined.
 
@@ -23,6 +24,9 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `duplicate_consumer_date_rows.csv` | Source records excluded as duplicate keys | Yes |
 | `negative_delta_intervals.csv` | Intervals excluded because consumption decreased | Yes |
 | `data_quality_summary.csv` | Full-run coverage and exclusion counts | No |
+| `daily_weather.csv` | Validated daily weather with explicit unit names | No |
+| `daily_consumption_weather.csv` | System consumption, weather, trend, and degree features | No |
+| `daily_segment_weather.csv` | Segment consumption joined to daily average temperature | No |
 
 ## Core Daily Fields
 
@@ -39,5 +43,18 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `anomaly_type` | `Normal`, `Spike`, or `Drop` |
 | `pipeline_warmup_flag` | Date falls within the first 30 dataset days |
 | `possible_data_quality_anomaly` | Candidate overlaps warm-up or low coverage |
+
+## Weather Fields
+
+| Column | Meaning |
+|---|---|
+| `temperature_avg_c` | Daily average temperature in degrees Celsius |
+| `temperature_min_c` | Daily minimum temperature in degrees Celsius |
+| `temperature_max_c` | Daily maximum temperature in degrees Celsius |
+| `temperature_30d_average_c` | Trailing 30-day average temperature |
+| `consumption_deviation_from_30d_pct` | Daily consumption difference from its trailing 30-day average |
+| `heating_degree_c` | Exploratory degrees below the 18 C heating base |
+| `cooling_degree_c` | Exploratory degrees above the 22 C cooling base |
+| `temperature_band` | Cold, cool, mild, or hot daily average category |
 
 All raw and processed CSV files remain ignored by Git regardless of whether a specific output contains consumer IDs.
