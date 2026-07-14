@@ -33,6 +33,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |-- tests/                   # Fast tests using synthetic data
 |-- AGENTS.md                # Repository rules for AI coding agents
 |-- CONTRIBUTING.md
+|-- create_eda_charts.py     # Optional standalone chart exports
 |-- pyproject.toml
 `-- requirements.txt
 ```
@@ -88,6 +89,9 @@ energy-analysis --raw-dir /path/to/raw --output-dir /path/to/processed
 
 # Run the test suite
 python -m pytest
+
+# Regenerate the coworker's standalone chart exports
+python create_eda_charts.py
 
 # Check that private data remains ignored
 git status --ignored --short
