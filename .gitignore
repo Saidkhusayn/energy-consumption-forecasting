@@ -46,12 +46,6 @@ data/**/*.csv
 data/*.csv
 !data/README.md
 
-# Generated analysis outputs.
-# Some reports include consumer IDs, so results are ignored by default too.
-consumption_results/**/*.csv
-consumption_results/*.csv
-!consumption_results/README.md
-
 # Logs and temporary outputs
 *.log
 tmp/
