@@ -36,6 +36,18 @@ Quality flags provide context; they should not be silently removed from an EDA c
 - Year comparison: average daily consumption for each calendar month and year.
 - Weekday comparison: daily consumption relative to its local 30-day average.
 
+These trend fields are retrospective EDA features. The rolling averages include the current date and are not predictors for that same date.
+
+## Forecasting Features
+
+The forecasting table is derived directly from the complete daily system series and keeps `total_consumption_raw_unit` as the target. Duplicate dates or gaps in the daily date spine are rejected so row shifts retain calendar-day meaning.
+
+Target lags use 1, 7, 14, 30, and 365 prior days. Target rolling means and standard deviations use `total_consumption_raw_unit.shift(1)` with complete 7-day and 30-day windows. Reporting lags and rolling means follow the same past-only rule using `raw_reporting_consumers`. Early rows remain present with missing features; availability flags identify complete short-term and yearly histories.
+
+Current-day reporting and quality fields are retained as diagnostic context, not treated as past-only predictors. Current-day reporting ratios are omitted. Centered anomaly features, current-inclusive EDA rolling averages, and consumer segments assigned from full-period behavior are also excluded. Consumer segments would require recalculation using training-period-only information before predictive use.
+
+These features are past-only relative to the completed daily table. Daily consumption is allocated retrospectively when a cumulative interval endpoint reading is available, so a production forecast must also confirm when each allocated target became observable. The current source contract has reading dates but no separate ingestion or release timestamps for reconstructing point-in-time snapshots.
+
 ## Spike and Drop Candidates
 
 The detector uses a centered 29-day rolling median. Deviation is divided by `1.4826 * rolling MAD`, where MAD is the rolling median absolute deviation. Scores of at least `4.5` are spikes and scores of at most `-4.5` are drops.

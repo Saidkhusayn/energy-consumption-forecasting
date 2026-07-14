@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .consumption import build_consumption_artifacts, write_consumption_artifacts
 from .features import build_eda_artifacts, write_eda_artifacts
+from .forecasting import build_forecasting_features, write_forecasting_features
 from .io import load_daily_weather, load_meter_readings
 from .paths import PROCESSED_DATA_DIR, RAW_DATA_DIR
 from .weather import build_weather_artifacts, write_weather_artifacts
@@ -12,7 +13,7 @@ from .weather import build_weather_artifacts, write_weather_artifacts
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Build clean consumption and EDA-ready datasets."
+        description="Build clean consumption, EDA, and forecasting datasets."
     )
     parser.add_argument("--raw-dir", type=Path, default=RAW_DATA_DIR)
     parser.add_argument("--output-dir", type=Path, default=PROCESSED_DATA_DIR)
@@ -26,6 +27,8 @@ def main() -> None:
     print(f"Loaded {len(readings):,} rows. Building consumption tables ...")
     artifacts = build_consumption_artifacts(readings)
     write_consumption_artifacts(artifacts, args.output_dir)
+    forecasting_features = build_forecasting_features(artifacts.daily)
+    write_forecasting_features(forecasting_features, args.output_dir)
     eda_artifacts = build_eda_artifacts(artifacts)
     write_eda_artifacts(eda_artifacts, args.output_dir)
     weather_files = sorted(args.raw_dir.glob("weather_daily_*.csv"))
