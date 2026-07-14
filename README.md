@@ -90,6 +90,20 @@ python -m pytest
 git status --ignored --short
 ```
 
+## Local-Only Folders
+
+Some hidden folders are created by Git, Python, Jupyter, or the editor and are not pushed to GitHub:
+
+| Folder | Keep locally? | Purpose |
+|---|---|---|
+| `.git/` | Yes | Repository history and branches |
+| `.venv/` | Yes | Project Python environment; recreate only when needed |
+| `.vscode/` | Yes | Shared interpreter and notebook settings |
+| `.jupyter/`, `.local/`, `.matplotlib/` | Optional | Regenerated Jupyter and plotting caches |
+| `.pytest_cache/`, `__pycache__/`, `*.egg-info/` | Optional | Regenerated test, Python, and package build caches |
+
+Deleting an optional cache is safe. It may reappear the next time the related tool runs.
+
 ## Analysis Notes
 
 Cumulative meter readings are converted into interval consumption by subtracting consecutive readings for each consumer. When readings are several days apart, the interval total is distributed evenly across those days. Duplicate consumer-date rows and negative deltas are excluded and written to review reports.
