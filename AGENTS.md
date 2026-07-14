@@ -1,0 +1,83 @@
+# Repository Agent Guide
+
+This file defines how AI coding agents should work in this repository. Keep it concise and update it when architecture, commands, or analytical rules change.
+
+## Read First
+
+Before editing:
+
+1. Read `README.md`, `CONTRIBUTING.md`, and the relevant file under `docs/`.
+2. Run `git status --short --branch`; preserve unrelated or user-authored changes.
+3. Inspect the existing module, tests, and notebook affected by the request.
+4. Confirm whether requested source data exists locally under `data/raw/`.
+
+## Architecture
+
+- `src/energy_analysis/io.py`: source CSV normalization, typing, and validation.
+- `src/energy_analysis/consumption.py`: cumulative-reading interval logic and system aggregation.
+- `src/energy_analysis/features.py`: calendar, anomaly, and stable consumer-segment features.
+- `src/energy_analysis/weather.py`: optional weather validation and date-based joins.
+- `src/energy_analysis/cli.py`: the single supported processing entry point, installed as `energy-analysis`.
+- `notebooks/`: presentation and interpretation only; reusable business logic belongs in `src/`.
+- `tests/`: fast synthetic tests for every source contract and analytical rule.
+
+## Data Rules
+
+- Never commit CSVs from `data/raw/` or `data/processed/`.
+- Treat consumer IDs, readings, balances, payments, profiles, and anomaly records as sensitive even in a private repository.
+- Keep raw files unchanged. Normalize headers and types in `io.py`.
+- Preserve `date` as the daily join key and validate join cardinality explicitly.
+- Do not invent meter units, weather locations, tariff meanings, or business explanations.
+- The provided weather series is complete for 2022-2024, but its station/location and original source are unconfirmed.
+- New external datasets require documented source, coverage, unit, timezone, location, and license before production use.
+
+## Analytical Invariants
+
+- Consumption is the difference between consecutive cumulative readings per consumer.
+- Allocate each interval evenly to `(previous_date, reading_date]`.
+- Exclude every row in a duplicate consumer-date group pending domain confirmation.
+- Exclude negative deltas and retain them in a review output.
+- Mark the first 30 days as pipeline warm-up.
+- Low reporting coverage means fewer than 80% of the median daily reporting consumers.
+- Consumer segments are fixed full-period quartiles: low 25%, middle 50%, high 25%.
+- Spike/drop candidates use a centered 29-day rolling median, rolling MAD, and a 4.5 score threshold.
+- Primary temperature comparisons exclude warm-up and low-coverage days and treat the response as nonlinear.
+
+Change an invariant only when the task explicitly requires it. Update code, tests, `docs/analysis-methods.md`, and affected notebooks in the same logical change.
+
+## Working Method
+
+1. Make the smallest coherent change that solves the request.
+2. Prefer existing package boundaries and vectorized pandas/numpy operations.
+3. Add an abstraction only when it removes real duplication or isolates a stable responsibility.
+4. Add focused synthetic tests before running the full private dataset.
+5. Run `energy-analysis` when source contracts or processed features change.
+6. Execute changed notebooks from top to bottom and visually inspect every new or changed figure.
+7. Update the README, data dictionary, or methods document only where behavior changed.
+8. Commit each verified logical unit using Conventional Commits. Do not push unless asked.
+
+## Verification
+
+Use the project environment:
+
+```bash
+source .venv/bin/activate
+python -m pytest -q
+python -m compileall -q src tests
+energy-analysis
+git diff --check
+git status --short
+```
+
+For notebook changes, also confirm every code cell has an execution count, no error output exists, and saved chart labels are readable.
+
+## Commit Types
+
+- `fix:` incorrect behavior or data handling
+- `feat:` new analysis or capability
+- `refactor:` structural change without intended behavior change
+- `test:` test-only change
+- `docs:` documentation-only change
+- `chore:` local tooling or maintenance
+
+Keep commits reviewable and never mix unrelated cleanup with behavioral changes.

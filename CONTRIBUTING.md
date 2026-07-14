@@ -11,6 +11,7 @@ python -m pytest
 
 ## Working Agreement
 
+- Ask any coding agent to read `AGENTS.md` before it changes the repository.
 - Branch from the latest shared branch. Use a short name such as `feat/weather-analysis` or `fix/payment-columns`.
 - Keep data preparation in `src/energy_analysis/`. Notebooks should focus on exploration, charts, and interpretation.
 - Add or update tests when changing column contracts, interval rules, features, or segment definitions.

@@ -31,6 +31,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   `-- figures/             # Reviewed chart exports
 |-- src/energy_analysis/     # Loading, preparation, features, and CLI
 |-- tests/                   # Fast tests using synthetic data
+|-- AGENTS.md                # Repository rules for AI coding agents
 |-- CONTRIBUTING.md
 |-- pyproject.toml
 `-- requirements.txt
