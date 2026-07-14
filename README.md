@@ -1,94 +1,109 @@
-# Energy Consumption Forecasting
+# Energy Consumption Analysis
 
-This project loads utility CSV files and builds a daily system-level electricity consumption series from cumulative meter readings.
+Reproducible preparation and exploratory analysis of cumulative electricity meter readings. The project converts raw consumer readings into a daily system series, adds quality and anomaly signals, creates stable consumer-use segments, and presents the results in executed Jupyter notebooks.
 
-The GitHub repo should contain the code and documentation. The real CSV files should stay outside Git and be shared with the team through a private cloud folder.
+The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have not been confirmed, so the code and charts intentionally report **raw units** rather than assuming Wh or kWh.
 
-## What Goes In Git
+## What Is Included
 
-Commit these:
+- Daily consumption with 7-day and 30-day rolling averages
+- Monthly, seasonal, year-to-year, and day-of-week comparisons
+- Robust spike and drop candidates with reporting-quality context
+- Low-, medium-, and high-use consumer segments tracked over time
+- Data-quality reports for duplicates, negative deltas, long gaps, and low coverage
+- A date-based feature table ready to join with future Uzbekistan holiday or weather data
 
-- Python scripts
-- README files and project notes
-- `requirements.txt`
-- Small anonymized sample data, only if the team intentionally creates it
-
-Do not commit these by default:
-
-- Raw CSV files in `data/`
-- Cleaned or processed CSV files that still contain real consumer-level data
-- Generated result CSVs in `consumption_results/`
-- Local virtual environments such as `venv/` or `.venv/`
-
-The `.gitignore` is set up for this workflow.
-
-## Data Workflow
-
-Each teammate should get the same CSV files from the shared cloud folder and place them in `data/`.
-
-Expected local files:
+## Repository Layout
 
 ```text
-data/meter_readings_*.csv
-data/account_balances_*.csv
-data/confirmed_payments_*.csv
+.
+|-- data/
+|   |-- raw/                 # Local source CSVs; ignored by Git
+|   `-- processed/           # Rebuilt analysis tables; ignored by Git
+|-- docs/
+|   |-- analysis-methods.md
+|   `-- data-dictionary.md
+|-- notebooks/
+|   |-- 01_system_consumption_trends.ipynb
+|   |-- 02_spike_drop_detection.ipynb
+|   |-- 03_consumer_segments.ipynb
+|   `-- figures/             # Reviewed chart exports
+|-- src/energy_analysis/     # Loading, preparation, features, and CLI
+|-- tests/                   # Fast tests using synthetic data
+|-- CONTRIBUTING.md
+|-- pyproject.toml
+`-- requirements.txt
 ```
 
-Cleaned data should also stay out of Git unless it is clearly anonymized or fully aggregated. Some generated outputs are safe-looking at first, but anomaly reports can include `consumer_id`, so this repo ignores all result CSVs by default.
+## Quick Start
 
-## Setup
+Requirements: Python 3.11 or newer and the project CSV files from the team data share.
 
 ```bash
+git clone <private-repository-url>
+cd energy-consumption-forecasting
+
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-## Usage
-
-Load the raw datasets:
+Place the shared CSV files in `data/raw/`, then build every processed table:
 
 ```bash
-python load_energy_data.py
+energy-analysis
 ```
 
-Build the daily and monthly consumption outputs:
+The command reads the local raw files and writes outputs to `data/processed/`. It does not download or modify source data.
+
+Run the notebooks:
 
 ```bash
-python build_daily_system_consumption.py
-```
-
-Outputs are written to `consumption_results/`.
-
-## Running Notebooks
-
-Use the project virtual environment:
-
-```bash
-source .venv/bin/activate
 jupyter notebook
 ```
 
-Then open:
+Open them in numerical order. In VS Code, select `.venv/bin/python` if prompted for a notebook kernel.
+
+## Expected Raw Files
 
 ```text
-notebooks/01_daily_consumption_eda.ipynb
+data/raw/meter_readings_*.csv
+data/raw/account_balances_*.csv
+data/raw/confirmed_payments_*.csv
 ```
 
-If VS Code asks for an interpreter, choose:
+Only meter readings are required by the current EDA pipeline. Balance and payment files are loaded by the package but are reserved for later analyses. See [data/README.md](data/README.md) for the team data workflow.
 
-```text
-.venv/bin/python
-```
-
-The first notebook uses `data/processed/daily_system_consumption_v1.csv`. If that file is missing, run `build_daily_system_consumption.py` and copy the generated daily file into `data/processed/`.
-
-## Before Sharing
-
-Before the first push, run:
+## Common Commands
 
 ```bash
-git status --ignored
+# Build processed data in the default locations
+energy-analysis
+
+# Use different local directories
+energy-analysis --raw-dir /path/to/raw --output-dir /path/to/processed
+
+# Run the test suite
+python -m pytest
+
+# Check that private data remains ignored
+git status --ignored --short
 ```
 
-The real CSV files, `venv/`, cache folders, and generated result CSVs should appear as ignored files, not files ready to commit.
+## Analysis Notes
+
+Cumulative meter readings are converted into interval consumption by subtracting consecutive readings for each consumer. When readings are several days apart, the interval total is distributed evenly across those days. Duplicate consumer-date rows and negative deltas are excluded and written to review reports.
+
+The first 30 days are marked as pipeline warm-up because earlier readings are unavailable. Spike/drop labels are review candidates, not confirmed demand events. Full definitions and limitations are in [docs/analysis-methods.md](docs/analysis-methods.md).
+
+## Data and Git
+
+Raw and processed CSVs remain outside Git even though the repository is private. They contain consumer identifiers or can reveal individual usage behavior. Share one controlled copy through the team's private cloud storage and use the same file set locally.
+
+Code, documentation, notebooks, and reviewed aggregate chart images belong in Git. Before pushing, confirm no CSV is staged:
+
+```bash
+git status --short
+```
+
+Contribution and commit conventions are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
