@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from .consumption import build_consumption_artifacts, write_consumption_artifacts
+from .features import build_eda_artifacts, write_eda_artifacts
 from .io import load_meter_readings
 from .paths import PROCESSED_DATA_DIR, RAW_DATA_DIR
 
@@ -24,6 +25,8 @@ def main() -> None:
     print(f"Loaded {len(readings):,} rows. Building consumption tables ...")
     artifacts = build_consumption_artifacts(readings)
     write_consumption_artifacts(artifacts, args.output_dir)
+    eda_artifacts = build_eda_artifacts(artifacts)
+    write_eda_artifacts(eda_artifacts, args.output_dir)
     print(f"Wrote prepared data to {args.output_dir}")
     print(artifacts.quality_summary.to_string(index=False))
 

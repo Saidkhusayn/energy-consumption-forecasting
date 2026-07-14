@@ -60,7 +60,7 @@ def prepare_intervals(
     return valid_intervals, duplicate_rows, negative_intervals
 
 
-def _allocate_daily(
+def allocate_intervals_daily(
     intervals: pd.DataFrame,
     all_dates: pd.DatetimeIndex,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -120,7 +120,9 @@ def build_consumption_artifacts(readings: pd.DataFrame) -> ConsumptionArtifacts:
     end_date = readings["reading_date"].max()
     all_dates = pd.date_range(start_date, end_date, freq="D")
 
-    consumption, contributing, zero_contributing = _allocate_daily(valid, all_dates)
+    consumption, contributing, zero_contributing = allocate_intervals_daily(
+        valid, all_dates
+    )
     daily = pd.DataFrame(
         {
             "date": all_dates,
