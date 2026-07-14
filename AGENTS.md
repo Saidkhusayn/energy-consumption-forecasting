@@ -16,6 +16,7 @@ Before editing:
 - `src/energy_analysis/io.py`: source CSV normalization, typing, and validation.
 - `src/energy_analysis/consumption.py`: cumulative-reading interval logic and system aggregation.
 - `src/energy_analysis/features.py`: calendar, anomaly, and stable consumer-segment features.
+- `src/energy_analysis/forecasting.py`: past-only daily forecasting features and availability flags.
 - `src/energy_analysis/weather.py`: optional weather validation and date-based joins.
 - `src/energy_analysis/cli.py`: the single supported processing entry point, installed as `energy-analysis`.
 - `notebooks/`: presentation and interpretation only; reusable business logic belongs in `src/`.
@@ -41,6 +42,8 @@ Before editing:
 - Low reporting coverage means fewer than 80% of the median daily reporting consumers.
 - Consumer segments are fixed full-period quartiles: low 25%, middle 50%, high 25%.
 - Spike/drop candidates use a centered 29-day rolling median, rolling MAD, and a 4.5 score threshold.
+- Forecasting target and reporting rolling features use `shift(1)` and complete 7-day or 30-day windows.
+- Current-inclusive EDA trends, centered anomalies, and full-period segments are not same-day predictors.
 - Primary temperature comparisons exclude warm-up and low-coverage days and treat the response as nonlinear.
 
 Change an invariant only when the task explicitly requires it. Update code, tests, `docs/analysis-methods.md`, and affected notebooks in the same logical change.

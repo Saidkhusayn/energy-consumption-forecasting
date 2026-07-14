@@ -2,6 +2,7 @@
 
 from .consumption import build_consumption_artifacts, write_consumption_artifacts
 from .features import build_eda_artifacts, write_eda_artifacts
+from .forecasting import build_forecasting_features, write_forecasting_features
 from .io import (
     load_account_balances,
     load_daily_weather,
@@ -14,6 +15,7 @@ from .weather import build_weather_artifacts, write_weather_artifacts
 __all__ = [
     "build_consumption_artifacts",
     "build_eda_artifacts",
+    "build_forecasting_features",
     "build_weather_artifacts",
     "load_account_balances",
     "load_daily_weather",
@@ -22,5 +24,6 @@ __all__ = [
     "load_payments",
     "write_consumption_artifacts",
     "write_eda_artifacts",
+    "write_forecasting_features",
     "write_weather_artifacts",
 ]
