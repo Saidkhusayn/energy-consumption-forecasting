@@ -5,8 +5,9 @@ from pathlib import Path
 
 from .consumption import build_consumption_artifacts, write_consumption_artifacts
 from .features import build_eda_artifacts, write_eda_artifacts
-from .io import load_meter_readings
+from .io import load_daily_weather, load_meter_readings
 from .paths import PROCESSED_DATA_DIR, RAW_DATA_DIR
+from .weather import build_weather_artifacts, write_weather_artifacts
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,6 +28,14 @@ def main() -> None:
     write_consumption_artifacts(artifacts, args.output_dir)
     eda_artifacts = build_eda_artifacts(artifacts)
     write_eda_artifacts(eda_artifacts, args.output_dir)
+    weather_files = sorted(args.raw_dir.glob("weather_daily_*.csv"))
+    if weather_files:
+        print(f"Loading {len(weather_files)} daily weather file(s) ...")
+        weather = load_daily_weather(args.raw_dir)
+        weather_artifacts = build_weather_artifacts(eda_artifacts, weather)
+        write_weather_artifacts(weather_artifacts, args.output_dir)
+    else:
+        print("No weather_daily_*.csv files found; skipping weather outputs.")
     print(f"Wrote prepared data to {args.output_dir}")
     print(artifacts.quality_summary.to_string(index=False))
 

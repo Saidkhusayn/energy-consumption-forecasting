@@ -2,7 +2,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from energy_analysis.io import load_account_balances, load_meter_readings, normalize_columns
+from energy_analysis.io import (
+    load_account_balances,
+    load_daily_weather,
+    load_meter_readings,
+    normalize_columns,
+)
 
 
 def test_normalize_columns_strips_headers_and_coalesces_duplicates() -> None:
@@ -46,3 +51,18 @@ def test_load_balances_normalizes_legacy_period_typo(tmp_path: Path) -> None:
     assert "period" in result.columns
     assert "ploadingeriod" not in result.columns
     assert result.loc[0, "period"] == pd.Timestamp("2024-02-01")
+
+
+def test_load_weather_removes_utf8_bom_from_date_header(tmp_path: Path) -> None:
+    path = tmp_path / "weather_daily_example.csv"
+    path.write_text(
+        "\ufeffdate,tavg,tmin,tmax,prcp,wspd,pres\n"
+        "2024-01-01,5,1,9,0,7.3,1019.1\n",
+        encoding="utf-8",
+    )
+
+    result = load_daily_weather(tmp_path)
+
+    assert "date" in result.columns
+    assert result.loc[0, "date"] == pd.Timestamp("2024-01-01")
+    assert result.loc[0, "tavg"] == 5

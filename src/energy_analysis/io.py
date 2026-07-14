@@ -11,6 +11,7 @@ from .paths import RAW_DATA_DIR
 METER_COLUMNS = ("consumer_id", "reading_date", "reading")
 BALANCE_COLUMNS = ("consumer_id", "period", "balance_in", "balance_out")
 PAYMENT_COLUMNS = ("consumer_id", "amount", "payment_date")
+WEATHER_COLUMNS = ("date", "tavg", "tmin", "tmax")
 
 _COLUMN_ALIASES = {
     "ploadingeriod": "period",
@@ -19,7 +20,14 @@ _COLUMN_ALIASES = {
 
 def normalize_column_name(name: object) -> str:
     """Return a stable snake-case name for a source column."""
-    normalized = str(name).strip().lower().replace(" ", "_").replace("-", "_")
+    normalized = (
+        str(name)
+        .lstrip("\ufeff")
+        .strip()
+        .lower()
+        .replace(" ", "_")
+        .replace("-", "_")
+    )
     return _COLUMN_ALIASES.get(normalized, normalized)
 
 
@@ -55,9 +63,11 @@ def _read_csv(
     _validate_columns(frame, required, path)
 
     for column in numeric:
-        frame[column] = pd.to_numeric(frame[column], errors="raise")
+        if column in frame:
+            frame[column] = pd.to_numeric(frame[column], errors="raise")
     for column in dates:
-        frame[column] = pd.to_datetime(frame[column], errors="raise")
+        if column in frame:
+            frame[column] = pd.to_datetime(frame[column], errors="raise")
 
     frame["source_file"] = path.name
     return frame
@@ -112,6 +122,17 @@ def load_payments(data_dir: Path = RAW_DATA_DIR) -> pd.DataFrame:
         required=PAYMENT_COLUMNS,
         numeric=("consumer_id", "amount"),
         dates=("payment_date",),
+    )
+
+
+def load_daily_weather(data_dir: Path = RAW_DATA_DIR) -> pd.DataFrame:
+    """Load the provided daily weather series."""
+    return _read_csv_family(
+        data_dir,
+        "weather_daily_*.csv",
+        required=WEATHER_COLUMNS,
+        numeric=("tavg", "tmin", "tmax", "prcp", "wspd", "pres"),
+        dates=("date",),
     )
 
 
