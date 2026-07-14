@@ -60,6 +60,38 @@ python build_daily_system_consumption.py
 
 Outputs are written to `consumption_results/`.
 
+## Build Daily Forecasting Features
+
+After the daily system series has been generated, build the enhanced daily
+feature dataset with:
+
+```bash
+python build_daily_features.py
+```
+
+The script reads
+`consumption_results/daily_system_consumption_v1.csv` and writes
+`consumption_results/daily_features_v1.csv`. It preserves the full daily
+timeline and original columns, uses `total_consumption_raw_unit` as the
+canonical target, and adds:
+
+- calendar fields;
+- descriptive current-day EDA ratios;
+- target lags and 7-day/30-day target rolling statistics;
+- lagged and rolling raw-reporting-consumer fields;
+- anomaly flags and feature-availability flags.
+
+All rolling forecasting features are shifted by one day, so a date's features
+use only prior dates and do not include that date's target. The
+`raw_reporting_consumers` field counts consumers that supplied a raw reading on
+a date; it is not a confirmed active-consumer count. Consequently,
+`consumption_per_reporting_consumer` and `reporting_coverage_index` are
+current-day descriptive EDA fields and must not be used to predict the same
+day's target.
+
+Holiday and weather features are planned but intentionally excluded until
+verified external calendars and weather data are available.
+
 Create exploratory chart PNGs from the daily system consumption output:
 
 ```bash
