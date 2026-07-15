@@ -16,6 +16,19 @@ TEMPERATURE_BAND_ORDER = [
     "Hot (25+ C)",
 ]
 
+HEATING_BASE_C = 18.0
+COOLING_BASE_C = 22.0
+TEMPERATURE_SENSITIVITY_COLUMNS = (
+    "heating_degree_c",
+    "cooling_degree_c",
+    "temperature_extreme_intensity_c",
+)
+WEATHER_OUTPUT_FILENAMES = (
+    "daily_weather.csv",
+    "daily_consumption_weather.csv",
+    "daily_segment_weather.csv",
+)
+
 
 @dataclass(frozen=True)
 class WeatherArtifacts:
@@ -26,7 +39,37 @@ class WeatherArtifacts:
     daily_segment_weather: pd.DataFrame
 
 
-def prepare_daily_weather(weather: pd.DataFrame) -> pd.DataFrame:
+def build_temperature_sensitivity_features(
+    temperature_avg_c: pd.Series,
+    *,
+    heating_base_c: float = HEATING_BASE_C,
+    cooling_base_c: float = COOLING_BASE_C,
+) -> pd.DataFrame:
+    """Calculate exploratory cold/heat intensity from average temperature."""
+    temperature = pd.to_numeric(temperature_avg_c, errors="raise").astype("float64")
+    non_finite = temperature.notna() & ~np.isfinite(temperature)
+    if non_finite.any():
+        raise ValueError(
+            "Average temperature must contain only finite values or missing values"
+        )
+    heating_degree = (heating_base_c - temperature).clip(lower=0)
+    cooling_degree = (temperature - cooling_base_c).clip(lower=0)
+    return pd.DataFrame(
+        {
+            "heating_degree_c": heating_degree,
+            "cooling_degree_c": cooling_degree,
+            "temperature_extreme_intensity_c": heating_degree + cooling_degree,
+        },
+        index=temperature.index,
+    )
+
+
+def prepare_daily_weather(
+    weather: pd.DataFrame,
+    *,
+    heating_base_c: float = HEATING_BASE_C,
+    cooling_base_c: float = COOLING_BASE_C,
+) -> pd.DataFrame:
     """Validate dates and rename source weather fields with explicit units."""
     required = {"date", "tavg", "tmin", "tmax"}
     missing = sorted(required - set(weather.columns))
@@ -61,7 +104,24 @@ def prepare_daily_weather(weather: pd.DataFrame) -> pd.DataFrame:
         "temperature_min_c",
         "temperature_max_c",
     ]
-    prepared["temperature_complete_flag"] = prepared[temperature_columns].notna().all(axis=1)
+    for column in temperature_columns:
+        prepared[column] = pd.to_numeric(prepared[column], errors="raise").astype(
+            "float64"
+        )
+        non_finite = prepared[column].notna() & ~np.isfinite(prepared[column])
+        if non_finite.any():
+            raise ValueError(
+                f"Column '{column}' must contain only finite values or missing values"
+            )
+    prepared["temperature_complete_flag"] = (
+        prepared[temperature_columns].notna().all(axis=1)
+    )
+    sensitivity = build_temperature_sensitivity_features(
+        prepared["temperature_avg_c"],
+        heating_base_c=heating_base_c,
+        cooling_base_c=cooling_base_c,
+    )
+    prepared[list(TEMPERATURE_SENSITIVITY_COLUMNS)] = sensitivity
     return prepared
 
 
@@ -79,11 +139,15 @@ def build_weather_artifacts(
     eda: EDAArtifacts,
     weather: pd.DataFrame,
     *,
-    heating_base_c: float = 18.0,
-    cooling_base_c: float = 22.0,
+    heating_base_c: float = HEATING_BASE_C,
+    cooling_base_c: float = COOLING_BASE_C,
 ) -> WeatherArtifacts:
     """Join weather to system and segment consumption using the daily date key."""
-    daily_weather = prepare_daily_weather(weather)
+    daily_weather = prepare_daily_weather(
+        weather,
+        heating_base_c=heating_base_c,
+        cooling_base_c=cooling_base_c,
+    )
     daily = eda.daily_features.merge(
         daily_weather, on="date", how="left", validate="one_to_one"
     )
@@ -99,8 +163,6 @@ def build_weather_artifacts(
         (daily["total_consumption_raw_unit"] / daily["rolling_30d_average"] - 1) * 100,
         np.nan,
     )
-    daily["heating_degree_c"] = (heating_base_c - daily["temperature_avg_c"]).clip(lower=0)
-    daily["cooling_degree_c"] = (daily["temperature_avg_c"] - cooling_base_c).clip(lower=0)
     daily["temperature_band"] = _temperature_bands(daily["temperature_avg_c"])
 
     segment_weather = eda.daily_by_segment.merge(
@@ -133,10 +195,23 @@ def write_weather_artifacts(artifacts: WeatherArtifacts, output_dir: Path) -> No
     """Write weather and joined analysis tables."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    outputs = {
-        "daily_weather.csv": artifacts.daily_weather,
-        "daily_consumption_weather.csv": artifacts.daily_consumption_weather,
-        "daily_segment_weather.csv": artifacts.daily_segment_weather,
-    }
+    outputs = dict(
+        zip(
+            WEATHER_OUTPUT_FILENAMES,
+            (
+                artifacts.daily_weather,
+                artifacts.daily_consumption_weather,
+                artifacts.daily_segment_weather,
+            ),
+            strict=True,
+        )
+    )
     for filename, frame in outputs.items():
         frame.to_csv(output_dir / filename, index=False)
+
+
+def remove_weather_artifacts(output_dir: Path) -> None:
+    """Remove generated weather tables when the current run has no weather input."""
+    output_dir = Path(output_dir)
+    for filename in WEATHER_OUTPUT_FILENAMES:
+        (output_dir / filename).unlink(missing_ok=True)

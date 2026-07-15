@@ -26,7 +26,14 @@ The feature-engineering stage is complete when `energy-analysis` creates these f
 | Direction | Prior-day change, same-week change, and 7-day versus 30-day trend |
 | Reporting history | Prior reporting counts, rolling means, and reporting trend |
 
-The full feature table also includes optional 2-, 3-, 30-, and 365-day lags plus rolling minima and maxima. They are leakage-safe but excluded from the conservative baseline to reduce redundancy and preserve more complete training rows.
+The full feature table also includes optional 2-, 3-, 30-, and 365-day lags plus rolling minima and maxima. They are leakage-safe but excluded from the conservative baseline to reduce redundancy and preserve more complete training rows. Its schema always includes one-day and seven-day observed average-temperature lags, prior-day heating/cooling degrees, one-day and seven-day temperature-extreme intensity lags, and a complete prior-seven-day intensity mean; these fields are populated when weather is available. They are excluded from `BASELINE_PREDICTOR_COLUMNS`, so they do not change the baseline table's row or predictor contract. `has_complete_past_weather_features` identifies dates with all seven optional weather-history values.
+
+The generic calendar, holiday, consumption-history, and reporting-history
+feature engineering was already complete before this EDA-driven addition. The
+temperature fields are candidate predictors only: no evaluation has yet shown
+that they improve out-of-sample accuracy. A later experiment must compare the
+same chronological splits, models, and metrics with and without the temperature
+features.
 
 ## Excluded Inputs
 
@@ -35,7 +42,7 @@ The full feature table also includes optional 2-, 3-, 30-, and 365-day lags plus
 - Consumer segments calculated from the full observation period
 - Same-day observed weather
 
-Weather should be added only after confirming the station/location, source, and which forecast values would be available at prediction time. Consumer segments require training-period-only recalculation before predictive use.
+Lagged observed weather is included only as a retrospective, past-dated forecasting experiment. Its station/location and original source remain unconfirmed, and observed target-date weather is not a valid forecast-time input. Even the prior-day fields assume that the observation was finalized before the forecast issue cutoff; the current export has no observation-release timestamp with which to verify that operational assumption. Production same-day or future weather features require archived forecasts with explicit issue and valid times. Consumer segments require training-period-only recalculation before predictive use.
 
 ## Next Modeling Step
 

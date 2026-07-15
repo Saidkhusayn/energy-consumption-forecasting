@@ -12,11 +12,14 @@ from energy_analysis.forecasting import (
     DERIVED_QUALITY_COLUMNS,
     HOLIDAY_FEATURE_COLUMNS,
     LEAKAGE_SAFE_PREDICTOR_COLUMNS,
+    PAST_WEATHER_AVAILABILITY_COLUMN,
+    PAST_WEATHER_FEATURE_COLUMNS,
     REPORTING_FEATURE_COLUMNS,
     SHORT_TERM_FEATURE_COLUMNS,
     TARGET_LAG_COLUMNS,
     TARGET_ROLLING_COLUMNS,
     TARGET_TREND_COLUMNS,
+    add_past_weather_features,
     build_baseline_training_dataset,
     build_forecasting_features,
     write_forecasting_features,
@@ -86,6 +89,15 @@ EXPECTED_REPORTING_FEATURE_COLUMNS = (
     "reporting_consumers_rolling_mean_30",
     "reporting_consumers_recent_trend",
 )
+EXPECTED_PAST_WEATHER_FEATURE_COLUMNS = (
+    "temperature_avg_lag_1_c",
+    "temperature_avg_lag_7_c",
+    "heating_degree_lag_1_c",
+    "cooling_degree_lag_1_c",
+    "temperature_extreme_intensity_lag_1_c",
+    "temperature_extreme_intensity_lag_7_c",
+    "temperature_extreme_intensity_rolling_mean_7_c",
+)
 EXPECTED_SHORT_TERM_FEATURE_COLUMNS = (
     "consumption_lag_1",
     "consumption_lag_2",
@@ -106,6 +118,7 @@ EXPECTED_PREDICTOR_COLUMNS = (
     *EXPECTED_TARGET_ROLLING_COLUMNS,
     *EXPECTED_TARGET_TREND_COLUMNS,
     *EXPECTED_REPORTING_FEATURE_COLUMNS,
+    *EXPECTED_PAST_WEATHER_FEATURE_COLUMNS,
 )
 EXPECTED_BASELINE_PREDICTOR_COLUMNS = (
     *EXPECTED_CALENDAR_ENCODING_COLUMNS,
@@ -154,6 +167,19 @@ def sample_holidays() -> pd.DataFrame:
             "holiday_name": ["Fixed Example", "Religious Example"],
             "holiday_type": ["fixed_date", "religious_variable_date"],
             "source_url": ["https://example.test/fixed", "https://example.test/religious"],
+        }
+    )
+
+
+def sample_weather(periods: int = 400) -> pd.DataFrame:
+    temperature = np.resize(np.array([0.0, 10.0, 20.0, 30.0]), periods)
+    return pd.DataFrame(
+        {
+            "date": pd.date_range("2023-01-01", periods=periods, freq="D"),
+            "tavg": temperature,
+            "tmin": temperature - 5,
+            "tmax": temperature + 5,
+            "source_file": ["weather.csv"] * periods,
         }
     )
 
@@ -336,6 +362,213 @@ def test_reporting_features_use_shifted_full_windows() -> None:
         - features["reporting_consumers_rolling_mean_30"],
         check_names=False,
     )
+
+
+def test_past_weather_features_use_calendar_lags_and_shifted_full_window() -> None:
+    periods = 16
+    weather = sample_weather(periods)
+    features = add_past_weather_features(
+        build_forecasting_features(sample_daily(periods)), weather
+    )
+    temperature = weather["tavg"].astype("float64")
+    heating = (18.0 - temperature).clip(lower=0)
+    cooling = (temperature - 22.0).clip(lower=0)
+    intensity = heating + cooling
+
+    assert PAST_WEATHER_FEATURE_COLUMNS == EXPECTED_PAST_WEATHER_FEATURE_COLUMNS
+    pd.testing.assert_series_equal(
+        features["temperature_avg_lag_1_c"],
+        temperature.shift(1),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["temperature_avg_lag_7_c"],
+        temperature.shift(7),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["heating_degree_lag_1_c"],
+        heating.shift(1),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["cooling_degree_lag_1_c"],
+        cooling.shift(1),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["temperature_extreme_intensity_lag_1_c"],
+        intensity.shift(1),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["temperature_extreme_intensity_lag_7_c"],
+        intensity.shift(7),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["temperature_extreme_intensity_rolling_mean_7_c"],
+        intensity.shift(1).rolling(7, min_periods=7).mean(),
+        check_names=False,
+    )
+    assert features.loc[
+        7, "temperature_extreme_intensity_rolling_mean_7_c"
+    ] == pytest.approx(intensity.iloc[:7].mean())
+    expected_available = features[list(PAST_WEATHER_FEATURE_COLUMNS)].notna().all(
+        axis=1
+    )
+    pd.testing.assert_series_equal(
+        features[PAST_WEATHER_AVAILABILITY_COLUMN],
+        expected_available,
+        check_names=False,
+    )
+
+
+def test_same_day_observed_weather_does_not_change_same_day_predictors() -> None:
+    periods = 20
+    row_index = 8
+    base_features = build_forecasting_features(sample_daily(periods))
+    weather = sample_weather(periods)
+    original = add_past_weather_features(base_features, weather)
+
+    changed_weather = weather.copy()
+    changed_weather.loc[row_index, "tavg"] = 30.0
+    rebuilt = add_past_weather_features(base_features, changed_weather)
+
+    weather_output_columns = [
+        *PAST_WEATHER_FEATURE_COLUMNS,
+        PAST_WEATHER_AVAILABILITY_COLUMN,
+    ]
+    pd.testing.assert_frame_equal(
+        original.loc[:row_index, weather_output_columns],
+        rebuilt.loc[:row_index, weather_output_columns],
+    )
+    assert (
+        original.loc[row_index + 1, "temperature_avg_lag_1_c"]
+        != rebuilt.loc[row_index + 1, "temperature_avg_lag_1_c"]
+    )
+    assert (
+        original.loc[
+            row_index + 1, "temperature_extreme_intensity_lag_1_c"
+        ]
+        != rebuilt.loc[
+            row_index + 1, "temperature_extreme_intensity_lag_1_c"
+        ]
+    )
+    assert (
+        original.loc[row_index + 7, "temperature_avg_lag_7_c"]
+        != rebuilt.loc[row_index + 7, "temperature_avg_lag_7_c"]
+    )
+    assert (
+        original.loc[row_index + 7, "temperature_extreme_intensity_lag_7_c"]
+        != rebuilt.loc[row_index + 7, "temperature_extreme_intensity_lag_7_c"]
+    )
+    rolling_column = "temperature_extreme_intensity_rolling_mean_7_c"
+    assert original.loc[row_index + 1 : row_index + 7, rolling_column].ne(
+        rebuilt.loc[row_index + 1 : row_index + 7, rolling_column]
+    ).all()
+    assert (
+        original.loc[row_index + 8, rolling_column]
+        == rebuilt.loc[row_index + 8, rolling_column]
+    )
+
+
+def test_missing_weather_dates_and_values_preserve_forecasting_timeline() -> None:
+    periods = 20
+    base_features = build_forecasting_features(sample_daily(periods))
+    weather = sample_weather(periods).drop(index=3).reset_index(drop=True)
+    weather.loc[
+        weather["date"].isin([pd.Timestamp("2023-01-06"), pd.Timestamp("2023-01-11")]),
+        "tavg",
+    ] = np.nan
+
+    augmented = add_past_weather_features(base_features, weather)
+
+    assert len(augmented) == len(base_features)
+    pd.testing.assert_series_equal(augmented["date"], base_features["date"])
+    assert pd.isna(augmented.loc[4, "temperature_avg_lag_1_c"])
+    assert pd.isna(augmented.loc[6, "temperature_avg_lag_1_c"])
+    assert pd.isna(
+        augmented.loc[17, "temperature_extreme_intensity_rolling_mean_7_c"]
+    )
+    assert pd.notna(
+        augmented.loc[18, "temperature_extreme_intensity_rolling_mean_7_c"]
+    )
+    assert not augmented.loc[17, PAST_WEATHER_AVAILABILITY_COLUMN]
+    assert augmented.loc[18, PAST_WEATHER_AVAILABILITY_COLUMN]
+
+
+def test_unsorted_weather_aligns_by_date_not_row_position() -> None:
+    base_features = build_forecasting_features(sample_daily(periods=20))
+    weather = sample_weather(periods=20)
+    expected = add_past_weather_features(base_features, weather)
+    shuffled = weather.sample(frac=1.0, random_state=42).reset_index(drop=True)
+
+    actual = add_past_weather_features(base_features, shuffled)
+
+    columns = [*PAST_WEATHER_FEATURE_COLUMNS, PAST_WEATHER_AVAILABILITY_COLUMN]
+    pd.testing.assert_frame_equal(actual[columns], expected[columns])
+
+
+def test_missing_temperature_min_and_max_do_not_hide_average_based_history() -> None:
+    base_features = build_forecasting_features(sample_daily(periods=20))
+    weather = sample_weather(periods=20)
+    expected = add_past_weather_features(base_features, weather)
+    weather.loc[[3, 8], ["tmin", "tmax"]] = np.nan
+
+    actual = add_past_weather_features(base_features, weather)
+
+    columns = [*PAST_WEATHER_FEATURE_COLUMNS, PAST_WEATHER_AVAILABILITY_COLUMN]
+    pd.testing.assert_frame_equal(actual[columns], expected[columns])
+
+
+@pytest.mark.parametrize("offset_days", [-40, 40])
+def test_weather_outside_consumption_range_does_not_fill_history(
+    offset_days: int,
+) -> None:
+    base_features = build_forecasting_features(sample_daily(periods=10))
+    weather = sample_weather(periods=10)
+    weather["date"] = weather["date"] + pd.Timedelta(days=offset_days)
+
+    augmented = add_past_weather_features(base_features, weather)
+
+    assert len(augmented) == len(base_features)
+    pd.testing.assert_series_equal(augmented["date"], base_features["date"])
+    assert augmented[list(PAST_WEATHER_FEATURE_COLUMNS)].isna().all().all()
+    assert not augmented[PAST_WEATHER_AVAILABILITY_COLUMN].any()
+
+
+def test_partial_weather_coverage_preserves_dates_and_recovers_readiness() -> None:
+    base_features = build_forecasting_features(sample_daily(periods=20))
+    weather = sample_weather(periods=20).iloc[3:17]
+
+    augmented = add_past_weather_features(base_features, weather)
+
+    assert len(augmented) == len(base_features)
+    pd.testing.assert_series_equal(augmented["date"], base_features["date"])
+    assert augmented.loc[:3, list(PAST_WEATHER_FEATURE_COLUMNS)].isna().all().all()
+    assert augmented.loc[10, PAST_WEATHER_AVAILABILITY_COLUMN]
+    assert augmented.loc[17, PAST_WEATHER_AVAILABILITY_COLUMN]
+    assert not augmented.loc[18, PAST_WEATHER_AVAILABILITY_COLUMN]
+
+
+def test_no_weather_preserves_base_training_contract_and_rows() -> None:
+    features = build_forecasting_features(sample_daily(periods=40))
+    training = build_baseline_training_dataset(features)
+
+    assert features[list(PAST_WEATHER_FEATURE_COLUMNS)].isna().all().all()
+    assert not features[PAST_WEATHER_AVAILABILITY_COLUMN].any()
+    assert len(features) == 40
+    assert len(training) == 10
+    assert set(PAST_WEATHER_FEATURE_COLUMNS).isdisjoint(training.columns)
+
+
+def test_weather_augmenter_rejects_time_of_day_in_forecasting_spine() -> None:
+    features = build_forecasting_features(sample_daily(periods=10))
+    features.loc[3, "date"] = features.loc[3, "date"] + pd.Timedelta(hours=12)
+
+    with pytest.raises(ValueError, match="normalized to midnight"):
+        add_past_weather_features(features, sample_weather(periods=10))
 
 
 def test_same_day_target_and_reporting_changes_do_not_change_predictors() -> None:
@@ -525,6 +758,18 @@ def test_predictor_contract_excludes_current_day_and_eda_fields() -> None:
         "consumption_segment",
         "contributing_consumers",
         "consumption_share",
+        "temperature_avg_c",
+        "temperature_min_c",
+        "temperature_max_c",
+        "heating_degree_c",
+        "cooling_degree_c",
+        "temperature_extreme_intensity_c",
+        "temperature_30d_average_c",
+        "temperature_deviation_from_30d_c",
+        "temperature_band",
+        "weather_available_flag",
+        "consumption_deviation_from_30d_pct",
+        "consumption_per_contributing_consumer",
     }
 
     assert LEAKAGE_SAFE_PREDICTOR_COLUMNS == EXPECTED_PREDICTOR_COLUMNS
@@ -552,7 +797,9 @@ def test_baseline_training_dataset_has_complete_explicit_contract() -> None:
 
 
 def test_writer_uses_expected_processed_filename(tmp_path: Path) -> None:
-    features = build_forecasting_features(sample_daily(periods=40))
+    features = add_past_weather_features(
+        build_forecasting_features(sample_daily(periods=40)), sample_weather(periods=40)
+    )
 
     write_forecasting_features(features, tmp_path)
 
@@ -563,6 +810,8 @@ def test_writer_uses_expected_processed_filename(tmp_path: Path) -> None:
     assert saved.columns.tolist() == features.columns.tolist()
     assert saved["date"].min() == features["date"].min()
     assert saved["date"].max() == features["date"].max()
+    assert saved["temperature_avg_lag_1_c"].notna().sum() == 39
+    assert saved["temperature_extreme_intensity_rolling_mean_7_c"].notna().sum() == 33
 
     training_path = tmp_path / "baseline_training_dataset.csv"
     assert training_path.is_file()
@@ -570,3 +819,4 @@ def test_writer_uses_expected_processed_filename(tmp_path: Path) -> None:
     expected_training = build_baseline_training_dataset(features)
     assert saved_training.shape == expected_training.shape
     assert saved_training.columns.tolist() == expected_training.columns.tolist()
+    assert set(PAST_WEATHER_FEATURE_COLUMNS).isdisjoint(saved_training.columns)

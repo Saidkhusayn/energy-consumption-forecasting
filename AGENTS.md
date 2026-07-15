@@ -50,6 +50,9 @@ Before editing:
 - Holiday and adjacent-day flags are known-in-advance predictors loaded from the committed reference table.
 - Current-inclusive EDA trends, centered anomalies, and full-period segments are not same-day predictors.
 - Primary temperature comparisons exclude warm-up and low-coverage days and treat the response as nonlinear.
+- Temperature-extreme intensity is heating degrees below 18 C plus cooling degrees above 22 C; these are exploratory defaults, not optimized thresholds.
+- Forecasting weather features align observations to the daily spine before shifting; their seven-day intensity mean uses `shift(1)` and a complete window, and missing weather never drops dates.
+- Lagged observed weather is past-dated but requires a documented forecast issue cutoff and observation-release assumption before operational use.
 - Holiday baselines use the median of the same weekday one to four weeks before and after the event, excluding warm-up and all holiday-centered windows.
 - Holiday events require at least four control days. Low meter-reading coverage is retained and reported because it may be part of the holiday operating pattern.
 - Model validation must split chronologically; never randomly shuffle daily time-series rows.
