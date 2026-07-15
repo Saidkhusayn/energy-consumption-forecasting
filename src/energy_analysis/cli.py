@@ -5,6 +5,7 @@ from pathlib import Path
 
 from .consumption import build_consumption_artifacts, write_consumption_artifacts
 from .features import build_eda_artifacts, write_eda_artifacts
+from .forecasting import build_forecasting_features, write_forecasting_features
 from .holidays import (
     build_holiday_artifacts,
     load_public_holidays,
@@ -17,7 +18,7 @@ from .weather import build_weather_artifacts, write_weather_artifacts
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Build clean consumption and EDA-ready datasets."
+        description="Build clean consumption, EDA, forecasting, and holiday datasets."
     )
     parser.add_argument("--raw-dir", type=Path, default=RAW_DATA_DIR)
     parser.add_argument("--output-dir", type=Path, default=PROCESSED_DATA_DIR)
@@ -32,6 +33,8 @@ def main() -> None:
     print(f"Loaded {len(readings):,} rows. Building consumption tables ...")
     artifacts = build_consumption_artifacts(readings)
     write_consumption_artifacts(artifacts, args.output_dir)
+    forecasting_features = build_forecasting_features(artifacts.daily)
+    write_forecasting_features(forecasting_features, args.output_dir)
     eda_artifacts = build_eda_artifacts(artifacts)
     write_eda_artifacts(eda_artifacts, args.output_dir)
     if args.holiday_file.exists():
@@ -40,7 +43,10 @@ def main() -> None:
         holiday_artifacts = build_holiday_artifacts(eda_artifacts, holidays)
         write_holiday_artifacts(holiday_artifacts, args.output_dir)
     else:
-        print(f"No holiday reference found at {args.holiday_file}; skipping holiday outputs.")
+        print(
+            f"No holiday reference found at {args.holiday_file}; "
+            "skipping holiday outputs."
+        )
     weather_files = sorted(args.raw_dir.glob("weather_daily_*.csv"))
     if weather_files:
         print(f"Loading {len(weather_files)} daily weather file(s) ...")

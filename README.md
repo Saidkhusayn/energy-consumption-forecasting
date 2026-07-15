@@ -1,19 +1,19 @@
 # Energy Consumption Analysis
 
-Reproducible preparation and exploratory analysis of cumulative electricity meter readings. The project converts raw consumer readings into a daily system series, adds quality and anomaly signals, creates stable consumer-use segments, and presents the results in executed Jupyter notebooks.
+Reproducible preparation, exploratory analysis, and leakage-safe forecasting features for cumulative electricity meter readings. The project converts raw consumer readings into a daily system series, adds quality and anomaly signals, creates stable consumer-use segments, and presents the results in executed Jupyter notebooks.
 
 The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have not been confirmed, so the code and charts intentionally report **raw units** rather than assuming Wh or kWh.
 
 ## What Is Included
 
 - Daily consumption with 7-day and 30-day rolling averages
+- Past-only target and reporting lags and rolling statistics for forecasting
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
 - Low-, medium-, and high-use consumer segments tracked over time
 - Temperature bands, heating/cooling signals, and segment sensitivity
 - Uzbekistan public-holiday comparisons with year and event-window context
 - Data-quality reports for duplicates, negative deltas, long gaps, and low coverage
-- A date-based feature table ready to join with future Uzbekistan holiday data
 
 ## Repository Layout
 
@@ -62,6 +62,8 @@ energy-analysis
 ```
 
 The command reads the local raw files and the committed public-holiday reference table, then writes outputs to `data/processed/`. It does not download or modify source data.
+
+The generated outputs include `data/processed/daily_forecasting_features.csv`, built directly from the in-memory daily system table without rereading or recomputing the raw meter readings. Early dates are retained even when their lag or full-window rolling features are not yet available.
 
 Run the notebooks:
 
@@ -120,6 +122,10 @@ Deleting an optional cache is safe. It may reappear the next time the related to
 Cumulative meter readings are converted into interval consumption by subtracting consecutive readings for each consumer. When readings are several days apart, the interval total is distributed evenly across those days. Duplicate consumer-date rows and negative deltas are excluded and written to review reports.
 
 The first 30 days are marked as pipeline warm-up because earlier readings are unavailable. Spike/drop labels are review candidates, not confirmed demand events. Full definitions and limitations are in [docs/analysis-methods.md](docs/analysis-methods.md).
+
+The EDA and forecasting tables serve different purposes. In `daily_consumption_features.csv`, `rolling_7d_average` and `rolling_30d_average` include the current date, while centered anomaly fields can use surrounding future dates. Consumer segments are also assigned from full-period behavior. These are retrospective descriptive fields and must not be used as predictors for the same target date.
+
+`daily_forecasting_features.csv` keeps `total_consumption_raw_unit` as the target and creates target lags plus 7-day and 30-day target rolling statistics from `total_consumption_raw_unit.shift(1)`. Reporting lags and rolling means are likewise based only on past `raw_reporting_consumers`. Current-day reporting, interval, and quality fields remain in the table for filtering and diagnostics, but they are not part of the past-only predictor set. Same-day reporting ratios are intentionally omitted. Feature-availability flags identify rows with complete short-term and yearly history without dropping earlier rows.
 
 The provided weather file covers every project date and its standard temperature fields are interpreted as Celsius. Its exact station/location and original source are not embedded in the export; confirm that provenance before using weather features for production forecasting.
 
