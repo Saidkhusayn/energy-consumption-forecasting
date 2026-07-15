@@ -8,6 +8,7 @@
 | Account balances | `consumer_id`, `period`, `balance_in`, `balance_out` | The loader corrects the legacy `pLoadingeriod` header |
 | Confirmed payments | `consumer_id`, `amount`, `payment_date` | A second source identifier may remain as `consumer_id__1` |
 | Daily weather | `date`, `tavg`, `tmin`, `tmax` | Temperatures interpreted as Celsius; exact station/location not embedded |
+| Public holidays | `date`, `holiday_key`, `holiday_name`, `holiday_type`, `source_url` | Reviewed public reference table tracked in Git |
 
 Every source table receives a `source_file` column. Headers are trimmed and normalized before files are combined.
 
@@ -27,6 +28,10 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `daily_weather.csv` | Validated daily weather with explicit unit names | No |
 | `daily_consumption_weather.csv` | System consumption, weather, trend, and degree features | No |
 | `daily_segment_weather.csv` | Segment consumption joined to daily average temperature | No |
+| `daily_consumption_holidays.csv` | Daily consumption and public-holiday labels | No |
+| `holiday_event_effects.csv` | Exact-date holiday observations and same-weekday baselines | No |
+| `holiday_effect_summary.csv` | Holiday-level averages and observed ranges | No |
+| `holiday_event_window.csv` | Event rows for three days before through three days after each holiday | No |
 
 ## Core Daily Fields
 
@@ -57,4 +62,17 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `cooling_degree_c` | Exploratory degrees above the 22 C cooling base |
 | `temperature_band` | Cold, cool, mild, or hot daily average category |
 
-All raw and processed CSV files remain ignored by Git regardless of whether a specific output contains consumer IDs.
+## Holiday Fields
+
+| Column | Meaning |
+|---|---|
+| `holiday_date` | Statutory holiday date at the center of the event |
+| `relative_day` | Calendar offset from the holiday date, from `-3` through `+3` |
+| `control_median_consumption_raw_unit` | Median consumption on nearby dates with the same weekday |
+| `consumption_deviation_pct` | Percent difference between observed consumption and its control median |
+| `reporting_consumers_deviation_pct` | Percent difference in raw reporting consumers from the control median |
+| `control_days` | Number of valid nearby same-weekday dates used in the baseline |
+| `analysis_eligible_flag` | Event is outside warm-up and has at least four control days |
+| `low_reporting_coverage_flag` | Holiday or window date has low raw meter-reading coverage |
+
+Raw and processed CSV files remain ignored by Git regardless of whether a specific output contains consumer IDs. Only reviewed public CSVs under `data/reference/` are tracked.

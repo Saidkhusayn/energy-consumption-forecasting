@@ -17,6 +17,7 @@ Before editing:
 - `src/energy_analysis/consumption.py`: cumulative-reading interval logic and system aggregation.
 - `src/energy_analysis/features.py`: calendar, anomaly, and stable consumer-segment features.
 - `src/energy_analysis/weather.py`: optional weather validation and date-based joins.
+- `src/energy_analysis/holidays.py`: public-holiday validation, local controls, and event windows.
 - `src/energy_analysis/cli.py`: the single supported processing entry point, installed as `energy-analysis`.
 - `notebooks/`: presentation and interpretation only; reusable business logic belongs in `src/`.
 - `tests/`: fast synthetic tests for every source contract and analytical rule.
@@ -30,6 +31,7 @@ Before editing:
 - Do not invent meter units, weather locations, tariff meanings, or business explanations.
 - The provided weather series is complete for 2022-2024, but its station/location and original source are unconfirmed.
 - New external datasets require documented source, coverage, unit, timezone, location, and license before production use.
+- Public reference tables under `data/reference/` may be committed when their source and scope are documented and they contain no consumer or operational data.
 
 ## Analytical Invariants
 
@@ -42,6 +44,8 @@ Before editing:
 - Consumer segments are fixed full-period quartiles: low 25%, middle 50%, high 25%.
 - Spike/drop candidates use a centered 29-day rolling median, rolling MAD, and a 4.5 score threshold.
 - Primary temperature comparisons exclude warm-up and low-coverage days and treat the response as nonlinear.
+- Holiday baselines use the median of the same weekday one to four weeks before and after the event, excluding warm-up and all holiday-centered windows.
+- Holiday events require at least four control days. Low meter-reading coverage is retained and reported because it may be part of the holiday operating pattern.
 
 Change an invariant only when the task explicitly requires it. Update code, tests, `docs/analysis-methods.md`, and affected notebooks in the same logical change.
 

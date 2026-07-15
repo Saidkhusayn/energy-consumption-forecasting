@@ -65,8 +65,20 @@ Primary temperature charts exclude pipeline warm-up and low-reporting days. They
 
 Temperature response is expected to be nonlinear, so a single Pearson correlation is not treated as the main conclusion. The notebook includes a quadratic descriptive fit and temperature-bin averages. These describe association, not causation.
 
-## Future Holiday Data
+## Holiday Analysis
 
-`daily_consumption_features.csv` provides one ISO date row per day plus calendar fields. Future Uzbekistan holiday tables should retain source metadata and normalize to the same `date` key.
+The committed reference table contains Uzbekistan's nine statutory non-working holiday dates for each year from 2022 through 2024. Fixed holidays come from government labor guidance. Year-specific presidential decisions provide the Gregorian dates for Ramadan Hayit and Qurbon Hayit. The table records the holiday date itself, not transferred weekends or additional non-working days.
 
-Do not interpret weather correlation as causation without controlling for seasonality, long-term trend, reporting coverage, and holidays.
+Each exact holiday date is compared with the median consumption of the same weekday one to four weeks before and after it. This local baseline reduces weekday and short-term seasonal differences. Dates within three days of any public holiday are excluded as controls so nearby holiday activity does not define the baseline.
+
+The event is eligible when it is outside the 30-day pipeline warm-up and has at least four control dates. Low meter-reading coverage does not remove a holiday event because reduced reading activity may be part of the holiday operating pattern; it remains an explicit quality flag. The notebook also examines the three days before and after each holiday.
+
+Interpretation limits:
+
+- There are only two eligible New Year observations and three observations for every other holiday.
+- Most holiday dates have low raw meter-reading coverage.
+- Even interval allocation smooths real day-level changes when readings span a holiday.
+- The baseline controls for weekday and nearby season, but not temperature, tariffs, outages, or extra days off.
+- Results describe associations in this meter dataset and do not estimate a causal holiday effect.
+
+Do not interpret weather or holiday associations as causation without controlling for seasonality, long-term trend, reporting coverage, and their overlap.
