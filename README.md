@@ -7,7 +7,8 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 ## What Is Included
 
 - Daily consumption with 7-day and 30-day rolling averages
-- Past-only target and reporting lags and rolling statistics for forecasting
+- Leakage-safe calendar, holiday, lag, rolling, and trend features for forecasting
+- A complete-row baseline training table with an explicit predictor contract
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
 - Low-, medium-, and high-use consumer segments tracked over time
@@ -63,7 +64,12 @@ energy-analysis
 
 The command reads the local raw files and the committed public-holiday reference table, then writes outputs to `data/processed/`. It does not download or modify source data.
 
-The generated outputs include `data/processed/daily_forecasting_features.csv`, built directly from the in-memory daily system table without rereading or recomputing the raw meter readings. Early dates are retained even when their lag or full-window rolling features are not yet available.
+The generated forecasting outputs are:
+
+- `data/processed/daily_forecasting_features.csv`: the complete timeline, target, diagnostics, all past-only features, and availability flags.
+- `data/processed/baseline_training_dataset.csv`: complete rows containing `date`, the continuous target, and the conservative predictors listed in `BASELINE_PREDICTOR_COLUMNS`.
+
+With the current data, the baseline table contains 1,066 dates from 2022-01-31 through 2024-12-31 and 33 predictors. It is ready for a chronological train/validation split, but no model is trained by the processing command.
 
 Run the notebooks:
 
@@ -125,7 +131,9 @@ The first 30 days are marked as pipeline warm-up because earlier readings are un
 
 The EDA and forecasting tables serve different purposes. In `daily_consumption_features.csv`, `rolling_7d_average` and `rolling_30d_average` include the current date, while centered anomaly fields can use surrounding future dates. Consumer segments are also assigned from full-period behavior. These are retrospective descriptive fields and must not be used as predictors for the same target date.
 
-`daily_forecasting_features.csv` keeps `total_consumption_raw_unit` as the target and creates target lags plus 7-day and 30-day target rolling statistics from `total_consumption_raw_unit.shift(1)`. Reporting lags and rolling means are likewise based only on past `raw_reporting_consumers`. Current-day reporting, interval, and quality fields remain in the table for filtering and diagnostics, but they are not part of the past-only predictor set. Same-day reporting ratios are intentionally omitted. Feature-availability flags identify rows with complete short-term and yearly history without dropping earlier rows.
+`daily_forecasting_features.csv` keeps `total_consumption_raw_unit` as the target and derives calendar encodings, holiday flags, target lags, 7-day and 30-day rolling statistics, change features, and reporting-history features. Historical target and reporting features start from `shift(1)`, so the current day's target is never used as its own predictor. Current-day reporting, interval, and quality fields remain available for filtering and diagnostics but are excluded from the baseline training dataset. Feature-availability flags identify complete rows without dropping earlier history from the full feature table.
+
+The forecasting target is a continuous consumption value, so the appropriate first model is linear regression or a regularized linear regressor, not logistic regression. Logistic regression is for categorical outcomes. See [docs/forecasting-readiness.md](docs/forecasting-readiness.md) for the feature groups and training handoff.
 
 The provided weather file covers every project date and its standard temperature fields are interpreted as Celsius. Its exact station/location and original source are not embedded in the export; confirm that provenance before using weather features for production forecasting.
 

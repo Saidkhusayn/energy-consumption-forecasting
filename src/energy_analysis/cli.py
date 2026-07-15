@@ -33,20 +33,25 @@ def main() -> None:
     print(f"Loaded {len(readings):,} rows. Building consumption tables ...")
     artifacts = build_consumption_artifacts(readings)
     write_consumption_artifacts(artifacts, args.output_dir)
-    forecasting_features = build_forecasting_features(artifacts.daily)
-    write_forecasting_features(forecasting_features, args.output_dir)
-    eda_artifacts = build_eda_artifacts(artifacts)
-    write_eda_artifacts(eda_artifacts, args.output_dir)
+    holidays = None
     if args.holiday_file.exists():
         print(f"Loading public holidays from {args.holiday_file} ...")
         holidays = load_public_holidays(args.holiday_file)
-        holiday_artifacts = build_holiday_artifacts(eda_artifacts, holidays)
-        write_holiday_artifacts(holiday_artifacts, args.output_dir)
     else:
         print(
             f"No holiday reference found at {args.holiday_file}; "
-            "skipping holiday outputs."
+            "using false holiday flags."
         )
+
+    forecasting_features = build_forecasting_features(
+        artifacts.daily, holidays=holidays
+    )
+    write_forecasting_features(forecasting_features, args.output_dir)
+    eda_artifacts = build_eda_artifacts(artifacts)
+    write_eda_artifacts(eda_artifacts, args.output_dir)
+    if holidays is not None:
+        holiday_artifacts = build_holiday_artifacts(eda_artifacts, holidays)
+        write_holiday_artifacts(holiday_artifacts, args.output_dir)
     weather_files = sorted(args.raw_dir.glob("weather_daily_*.csv"))
     if weather_files:
         print(f"Loading {len(weather_files)} daily weather file(s) ...")

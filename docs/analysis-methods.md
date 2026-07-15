@@ -42,9 +42,15 @@ These trend fields are retrospective EDA features. The rolling averages include 
 
 The forecasting table is derived directly from the complete daily system series and keeps `total_consumption_raw_unit` as the target. Duplicate dates or gaps in the daily date spine are rejected so row shifts retain calendar-day meaning.
 
-Target lags use 1, 7, 14, 30, and 365 prior days. Target rolling means and standard deviations use `total_consumption_raw_unit.shift(1)` with complete 7-day and 30-day windows. Reporting lags and rolling means follow the same past-only rule using `raw_reporting_consumers`. Early rows remain present with missing features; availability flags identify complete short-term and yearly histories.
+Target lags use 1, 2, 3, 7, 14, 28, 30, and 365 prior days. Target rolling means, standard deviations, medians, minima, and maxima use `total_consumption_raw_unit.shift(1)` with complete 7-day and 30-day windows. Change features compare prior-day, prior-week, and recent 7-day versus 30-day behavior. Reporting lags, rolling means, and the recent reporting trend follow the same past-only rule using `raw_reporting_consumers`.
+
+Known-in-advance features include a linear time index, annual sine/cosine terms at one and two cycles per year, weekday indicators, and public-holiday flags. Monday is the omitted weekday reference for the baseline linear model. Holiday flags cover the holiday date, religious holidays, and the day before and after any public holiday.
+
+`BASELINE_PREDICTOR_COLUMNS` is the supported first-model contract. It excludes raw ordinal calendar values, the optional 365-day lag, rolling minima/maxima, current-day diagnostics, and other highly correlated optional fields. `baseline_training_dataset.csv` keeps only complete rows for this contract. The full feature table retains early dates with missing historical features and provides short-term, baseline, and yearly availability flags.
 
 Current-day reporting and quality fields are retained as diagnostic context, not treated as past-only predictors. Current-day reporting ratios are omitted. Centered anomaly features, current-inclusive EDA rolling averages, and consumer segments assigned from full-period behavior are also excluded. Consumer segments would require recalculation using training-period-only information before predictive use.
+
+Weather is not in the baseline predictor contract. Its station/location and original source are unconfirmed, and same-day observed temperature would not be available for a future date. It can be added later only with confirmed provenance and a weather-forecast availability contract.
 
 These features are past-only relative to the completed daily table. Daily consumption is allocated retrospectively when a cumulative interval endpoint reading is available, so a production forecast must also confirm when each allocated target became observable. The current source contract has reading dates but no separate ingestion or release timestamps for reconstructing point-in-time snapshots.
 

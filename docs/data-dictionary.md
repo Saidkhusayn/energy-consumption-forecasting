@@ -20,6 +20,7 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `monthly_system_consumption.csv` | Monthly totals, daily averages, and quality counts | No |
 | `daily_consumption_features.csv` | Calendar, rolling-average, anomaly, and quality features | No |
 | `daily_forecasting_features.csv` | Past-only forecasting features plus target and quality context | No |
+| `baseline_training_dataset.csv` | Complete target and predictor rows for a first regression baseline | No |
 | `consumer_profiles.csv` | Per-consumer behavior and stable consumption segment | Yes |
 | `daily_consumption_by_segment.csv` | Daily aggregate totals for the three segments | No |
 | `monthly_consumption_by_segment.csv` | Monthly segment totals, averages, and shares | No |
@@ -58,23 +59,35 @@ The rolling averages and centered anomaly fields above are intended for retrospe
 
 | Column | Meaning |
 |---|---|
-| `year`, `quarter`, `month` | Calendar year, quarter, and month |
+| `year`, `quarter`, `month` | Raw calendar context retained in the full table, not used by the baseline contract |
 | `day_of_month`, `day_of_week`, `day_of_year` | Calendar day fields; Monday is day of week 0 |
 | `week_of_year` | ISO calendar week number |
 | `is_weekend` | Saturday or Sunday flag |
-| `consumption_lag_1`, `consumption_lag_7`, `consumption_lag_14`, `consumption_lag_30`, `consumption_lag_365` | Target value from the stated number of prior calendar days |
-| `consumption_rolling_mean_7`, `consumption_rolling_mean_30` | Full-window mean of prior target values after `shift(1)` |
-| `consumption_rolling_std_7`, `consumption_rolling_std_30` | Full-window standard deviation of prior target values after `shift(1)` |
+| `time_index` | Number of days since the first dataset date; captures a linear long-term trend |
+| `day_of_year_sin`, `day_of_year_cos` | Annual seasonality encoded as one cycle per year |
+| `day_of_year_sin_2`, `day_of_year_cos_2` | Second annual harmonic; can represent both winter and summer demand peaks |
+| `is_tuesday` through `is_sunday` | Weekday indicators with Monday represented when all six are false |
+| `is_public_holiday` | Date is a statutory public holiday in the reference table |
+| `is_religious_holiday` | Date is Ramadan Hayit or Qurbon Hayit |
+| `is_day_before_public_holiday`, `is_day_after_public_holiday` | Date immediately surrounds a public holiday |
+| `consumption_lag_1`, `consumption_lag_2`, `consumption_lag_3`, `consumption_lag_7`, `consumption_lag_14`, `consumption_lag_28`, `consumption_lag_30`, `consumption_lag_365` | Target value from the stated number of prior calendar days |
+| `consumption_rolling_mean_*`, `consumption_rolling_std_*` | Full-window mean and standard deviation of prior target values for 7 or 30 days |
+| `consumption_rolling_median_*`, `consumption_rolling_min_*`, `consumption_rolling_max_*` | Robust center and range of prior target values for 7 or 30 days |
+| `consumption_change_1d` | Prior day's consumption minus consumption two days earlier |
+| `consumption_same_week_change` | Seven-day lag minus 14-day lag |
+| `consumption_recent_trend` | Prior 7-day mean minus prior 30-day mean |
 | `reporting_consumers_lag_1`, `reporting_consumers_lag_7` | Raw reporting-consumer count from the stated prior day |
 | `reporting_consumers_rolling_mean_7`, `reporting_consumers_rolling_mean_30` | Full-window mean of reporting counts after `shift(1)` |
+| `reporting_consumers_recent_trend` | Prior 7-day reporting mean minus prior 30-day reporting mean |
 | `has_negative_delta` | `negative_delta_count` is greater than zero on the current date |
 | `has_duplicate_key` | `duplicate_key_rows` is greater than zero on the current date |
 | `has_long_gap_gt_7` | `long_gap_gt_7_count` is greater than zero on the current date |
 | `has_low_reporting_coverage` | Boolean mapping of `low_reporting_coverage_flag` on the current date |
 | `has_complete_short_term_features` | Every non-yearly lag and full-window rolling feature is available |
+| `has_complete_baseline_features` | Every predictor in `BASELINE_PREDICTOR_COLUMNS` is available |
 | `has_complete_yearly_features` | Short-term features and `consumption_lag_365` are available |
 
-Early rows with unavailable lags or incomplete rolling windows remain in the output with missing feature values. Current-day reporting, interval, and quality fields are retained for diagnostics and filtering, not included in the same-day past-only predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segments, and weather fields are not added to this table. Weather remains a separate optional analysis until its exact station/location and original provenance are confirmed.
+Early rows with unavailable lags or incomplete rolling windows remain in the full output with missing feature values. `baseline_training_dataset.csv` filters to complete baseline rows and contains only `date`, `total_consumption_raw_unit`, and `BASELINE_PREDICTOR_COLUMNS`. Current-day reporting, interval, and quality fields are retained in the full table for diagnostics, not included in the same-day predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segments, and weather fields are excluded.
 
 ## Weather Fields
 

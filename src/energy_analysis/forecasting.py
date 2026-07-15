@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
+from .holidays import prepare_public_holidays
+
 
 DATE_COLUMN = "date"
 TARGET_COLUMN = "total_consumption_raw_unit"
@@ -34,10 +36,32 @@ CALENDAR_COLUMNS = (
     "week_of_year",
     "is_weekend",
 )
+CALENDAR_ENCODING_COLUMNS = (
+    "time_index",
+    "day_of_year_sin",
+    "day_of_year_cos",
+    "day_of_year_sin_2",
+    "day_of_year_cos_2",
+    "is_tuesday",
+    "is_wednesday",
+    "is_thursday",
+    "is_friday",
+    "is_saturday",
+    "is_sunday",
+)
+HOLIDAY_FEATURE_COLUMNS = (
+    "is_public_holiday",
+    "is_religious_holiday",
+    "is_day_before_public_holiday",
+    "is_day_after_public_holiday",
+)
 TARGET_LAG_COLUMNS = (
     "consumption_lag_1",
+    "consumption_lag_2",
+    "consumption_lag_3",
     "consumption_lag_7",
     "consumption_lag_14",
+    "consumption_lag_28",
     "consumption_lag_30",
     "consumption_lag_365",
 )
@@ -46,12 +70,24 @@ TARGET_ROLLING_COLUMNS = (
     "consumption_rolling_mean_30",
     "consumption_rolling_std_7",
     "consumption_rolling_std_30",
+    "consumption_rolling_median_7",
+    "consumption_rolling_median_30",
+    "consumption_rolling_min_7",
+    "consumption_rolling_min_30",
+    "consumption_rolling_max_7",
+    "consumption_rolling_max_30",
+)
+TARGET_TREND_COLUMNS = (
+    "consumption_change_1d",
+    "consumption_same_week_change",
+    "consumption_recent_trend",
 )
 REPORTING_FEATURE_COLUMNS = (
     "reporting_consumers_lag_1",
     "reporting_consumers_lag_7",
     "reporting_consumers_rolling_mean_7",
     "reporting_consumers_rolling_mean_30",
+    "reporting_consumers_recent_trend",
 )
 DERIVED_QUALITY_COLUMNS = (
     "has_negative_delta",
@@ -61,15 +97,20 @@ DERIVED_QUALITY_COLUMNS = (
 )
 AVAILABILITY_COLUMNS = (
     "has_complete_short_term_features",
+    "has_complete_baseline_features",
     "has_complete_yearly_features",
 )
 
 SHORT_TERM_FEATURE_COLUMNS = (
     "consumption_lag_1",
+    "consumption_lag_2",
+    "consumption_lag_3",
     "consumption_lag_7",
     "consumption_lag_14",
+    "consumption_lag_28",
     "consumption_lag_30",
     *TARGET_ROLLING_COLUMNS,
+    *TARGET_TREND_COLUMNS,
     *REPORTING_FEATURE_COLUMNS,
 )
 
@@ -77,9 +118,38 @@ SHORT_TERM_FEATURE_COLUMNS = (
 # quality fields that remain in the output for filtering and diagnostic context.
 LEAKAGE_SAFE_PREDICTOR_COLUMNS = (
     *CALENDAR_COLUMNS,
+    *CALENDAR_ENCODING_COLUMNS,
+    *HOLIDAY_FEATURE_COLUMNS,
     *TARGET_LAG_COLUMNS,
     *TARGET_ROLLING_COLUMNS,
+    *TARGET_TREND_COLUMNS,
     *REPORTING_FEATURE_COLUMNS,
+)
+
+# A conservative numeric contract for a first linear-regression baseline. Raw
+# ordinal calendar fields and highly correlated optional history features remain
+# available in the full table but are intentionally omitted here.
+BASELINE_PREDICTOR_COLUMNS = (
+    *CALENDAR_ENCODING_COLUMNS,
+    *HOLIDAY_FEATURE_COLUMNS,
+    "consumption_lag_1",
+    "consumption_lag_7",
+    "consumption_lag_14",
+    "consumption_lag_28",
+    "consumption_rolling_mean_7",
+    "consumption_rolling_mean_30",
+    "consumption_rolling_std_7",
+    "consumption_rolling_std_30",
+    "consumption_rolling_median_7",
+    "consumption_rolling_median_30",
+    *TARGET_TREND_COLUMNS,
+    *REPORTING_FEATURE_COLUMNS,
+)
+
+BASELINE_TRAINING_COLUMNS = (
+    DATE_COLUMN,
+    TARGET_COLUMN,
+    *BASELINE_PREDICTOR_COLUMNS,
 )
 
 
@@ -196,7 +266,36 @@ def _validate_daily_data(daily: pd.DataFrame) -> pd.DataFrame:
     return validated
 
 
-def build_forecasting_features(daily: pd.DataFrame) -> pd.DataFrame:
+def _add_holiday_features(
+    features: pd.DataFrame, holidays: pd.DataFrame | None
+) -> None:
+    """Add calendar-known holiday flags with a stable output schema."""
+    for column in HOLIDAY_FEATURE_COLUMNS:
+        features[column] = False
+    if holidays is None or holidays.empty:
+        return
+
+    prepared = prepare_public_holidays(holidays)
+    holiday_dates = pd.DatetimeIndex(prepared[DATE_COLUMN])
+    religious_dates = pd.DatetimeIndex(
+        prepared.loc[
+            prepared["holiday_type"].eq("religious_variable_date"), DATE_COLUMN
+        ]
+    )
+    dates = features[DATE_COLUMN]
+    features["is_public_holiday"] = dates.isin(holiday_dates)
+    features["is_religious_holiday"] = dates.isin(religious_dates)
+    features["is_day_before_public_holiday"] = dates.add(
+        pd.Timedelta(days=1)
+    ).isin(holiday_dates)
+    features["is_day_after_public_holiday"] = dates.sub(
+        pd.Timedelta(days=1)
+    ).isin(holiday_dates)
+
+
+def build_forecasting_features(
+    daily: pd.DataFrame, holidays: pd.DataFrame | None = None
+) -> pd.DataFrame:
     """Add calendar and past-only features while preserving the daily timeline."""
     features = _validate_daily_data(daily)
     target = features[TARGET_COLUMN].astype("float64")
@@ -212,7 +311,25 @@ def build_forecasting_features(daily: pd.DataFrame) -> pd.DataFrame:
     features["week_of_year"] = dates.isocalendar().week.astype("int8")
     features["is_weekend"] = dates.dayofweek.ge(5).astype(bool)
 
-    for lag_days in (1, 7, 14, 30, 365):
+    features["time_index"] = np.arange(len(features), dtype="int32")
+    annual_phase = 2 * np.pi * (dates.dayofyear - 1) / 365.2425
+    features["day_of_year_sin"] = np.sin(annual_phase)
+    features["day_of_year_cos"] = np.cos(annual_phase)
+    features["day_of_year_sin_2"] = np.sin(2 * annual_phase)
+    features["day_of_year_cos_2"] = np.cos(2 * annual_phase)
+    weekday_names = (
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    )
+    for day_number, day_name in enumerate(weekday_names, start=1):
+        features[f"is_{day_name}"] = dates.dayofweek.eq(day_number)
+    _add_holiday_features(features, holidays)
+
+    for lag_days in (1, 2, 3, 7, 14, 28, 30, 365):
         features[f"consumption_lag_{lag_days}"] = target.shift(lag_days)
 
     past_consumption = target.shift(1)
@@ -222,6 +339,20 @@ def build_forecasting_features(daily: pd.DataFrame) -> pd.DataFrame:
         )
         features[f"consumption_rolling_mean_{window_days}"] = rolling.mean()
         features[f"consumption_rolling_std_{window_days}"] = rolling.std()
+        features[f"consumption_rolling_median_{window_days}"] = rolling.median()
+        features[f"consumption_rolling_min_{window_days}"] = rolling.min()
+        features[f"consumption_rolling_max_{window_days}"] = rolling.max()
+
+    features["consumption_change_1d"] = (
+        features["consumption_lag_1"] - features["consumption_lag_2"]
+    )
+    features["consumption_same_week_change"] = (
+        features["consumption_lag_7"] - features["consumption_lag_14"]
+    )
+    features["consumption_recent_trend"] = (
+        features["consumption_rolling_mean_7"]
+        - features["consumption_rolling_mean_30"]
+    )
 
     features["reporting_consumers_lag_1"] = reporting_consumers.shift(1)
     features["reporting_consumers_lag_7"] = reporting_consumers.shift(7)
@@ -232,6 +363,10 @@ def build_forecasting_features(daily: pd.DataFrame) -> pd.DataFrame:
                 window=window_days, min_periods=window_days
             ).mean()
         )
+    features["reporting_consumers_recent_trend"] = (
+        features["reporting_consumers_rolling_mean_7"]
+        - features["reporting_consumers_rolling_mean_30"]
+    )
 
     features["has_negative_delta"] = features["negative_delta_count"].gt(0)
     features["has_duplicate_key"] = features["duplicate_key_rows"].gt(0)
@@ -243,19 +378,46 @@ def build_forecasting_features(daily: pd.DataFrame) -> pd.DataFrame:
     features["has_complete_short_term_features"] = features[
         list(SHORT_TERM_FEATURE_COLUMNS)
     ].notna().all(axis=1)
+    features["has_complete_baseline_features"] = features[
+        list(BASELINE_PREDICTOR_COLUMNS)
+    ].notna().all(axis=1)
     features["has_complete_yearly_features"] = (
-        features["has_complete_short_term_features"]
+        features["has_complete_baseline_features"]
         & features["consumption_lag_365"].notna()
     )
     return features
 
 
+def build_baseline_training_dataset(features: pd.DataFrame) -> pd.DataFrame:
+    """Select complete rows and the explicit linear-baseline column contract."""
+    required = {*BASELINE_TRAINING_COLUMNS, "has_complete_baseline_features"}
+    missing = sorted(required - set(features.columns))
+    if missing:
+        raise ValueError(
+            "Forecasting features are missing baseline columns: " + ", ".join(missing)
+        )
+
+    eligible = _coerce_boolean_flag(
+        features["has_complete_baseline_features"],
+        "has_complete_baseline_features",
+    )
+    training = features.loc[eligible, list(BASELINE_TRAINING_COLUMNS)].copy()
+    if training.drop(columns=[DATE_COLUMN]).isna().any().any():
+        raise ValueError("Baseline training dataset contains missing numeric values")
+    return training.reset_index(drop=True)
+
+
 def write_forecasting_features(features: pd.DataFrame, output_dir: Path) -> None:
-    """Write the daily forecasting table alongside other processed outputs."""
+    """Write full features and the complete-row linear-baseline table."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     features.to_csv(
         output_dir / "daily_forecasting_features.csv",
+        index=False,
+        date_format="%Y-%m-%d",
+    )
+    build_baseline_training_dataset(features).to_csv(
+        output_dir / "baseline_training_dataset.csv",
         index=False,
         date_format="%Y-%m-%d",
     )

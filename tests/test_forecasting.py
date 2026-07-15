@@ -5,13 +5,19 @@ import pandas as pd
 import pytest
 
 from energy_analysis.forecasting import (
+    BASELINE_PREDICTOR_COLUMNS,
+    BASELINE_TRAINING_COLUMNS,
     CALENDAR_COLUMNS,
+    CALENDAR_ENCODING_COLUMNS,
     DERIVED_QUALITY_COLUMNS,
+    HOLIDAY_FEATURE_COLUMNS,
     LEAKAGE_SAFE_PREDICTOR_COLUMNS,
     REPORTING_FEATURE_COLUMNS,
     SHORT_TERM_FEATURE_COLUMNS,
     TARGET_LAG_COLUMNS,
     TARGET_ROLLING_COLUMNS,
+    TARGET_TREND_COLUMNS,
+    build_baseline_training_dataset,
     build_forecasting_features,
     write_forecasting_features,
 )
@@ -27,35 +33,95 @@ EXPECTED_CALENDAR_COLUMNS = (
     "week_of_year",
     "is_weekend",
 )
-EXPECTED_SHORT_TERM_FEATURE_COLUMNS = (
+EXPECTED_CALENDAR_ENCODING_COLUMNS = (
+    "time_index",
+    "day_of_year_sin",
+    "day_of_year_cos",
+    "day_of_year_sin_2",
+    "day_of_year_cos_2",
+    "is_tuesday",
+    "is_wednesday",
+    "is_thursday",
+    "is_friday",
+    "is_saturday",
+    "is_sunday",
+)
+EXPECTED_HOLIDAY_FEATURE_COLUMNS = (
+    "is_public_holiday",
+    "is_religious_holiday",
+    "is_day_before_public_holiday",
+    "is_day_after_public_holiday",
+)
+EXPECTED_TARGET_LAG_COLUMNS = (
     "consumption_lag_1",
+    "consumption_lag_2",
+    "consumption_lag_3",
     "consumption_lag_7",
     "consumption_lag_14",
+    "consumption_lag_28",
     "consumption_lag_30",
+    "consumption_lag_365",
+)
+EXPECTED_TARGET_ROLLING_COLUMNS = (
     "consumption_rolling_mean_7",
     "consumption_rolling_mean_30",
     "consumption_rolling_std_7",
     "consumption_rolling_std_30",
+    "consumption_rolling_median_7",
+    "consumption_rolling_median_30",
+    "consumption_rolling_min_7",
+    "consumption_rolling_min_30",
+    "consumption_rolling_max_7",
+    "consumption_rolling_max_30",
+)
+EXPECTED_TARGET_TREND_COLUMNS = (
+    "consumption_change_1d",
+    "consumption_same_week_change",
+    "consumption_recent_trend",
+)
+EXPECTED_REPORTING_FEATURE_COLUMNS = (
     "reporting_consumers_lag_1",
     "reporting_consumers_lag_7",
     "reporting_consumers_rolling_mean_7",
     "reporting_consumers_rolling_mean_30",
+    "reporting_consumers_recent_trend",
+)
+EXPECTED_SHORT_TERM_FEATURE_COLUMNS = (
+    "consumption_lag_1",
+    "consumption_lag_2",
+    "consumption_lag_3",
+    "consumption_lag_7",
+    "consumption_lag_14",
+    "consumption_lag_28",
+    "consumption_lag_30",
+    *EXPECTED_TARGET_ROLLING_COLUMNS,
+    *EXPECTED_TARGET_TREND_COLUMNS,
+    *EXPECTED_REPORTING_FEATURE_COLUMNS,
 )
 EXPECTED_PREDICTOR_COLUMNS = (
     *EXPECTED_CALENDAR_COLUMNS,
+    *EXPECTED_CALENDAR_ENCODING_COLUMNS,
+    *EXPECTED_HOLIDAY_FEATURE_COLUMNS,
+    *EXPECTED_TARGET_LAG_COLUMNS,
+    *EXPECTED_TARGET_ROLLING_COLUMNS,
+    *EXPECTED_TARGET_TREND_COLUMNS,
+    *EXPECTED_REPORTING_FEATURE_COLUMNS,
+)
+EXPECTED_BASELINE_PREDICTOR_COLUMNS = (
+    *EXPECTED_CALENDAR_ENCODING_COLUMNS,
+    *EXPECTED_HOLIDAY_FEATURE_COLUMNS,
     "consumption_lag_1",
     "consumption_lag_7",
     "consumption_lag_14",
-    "consumption_lag_30",
-    "consumption_lag_365",
+    "consumption_lag_28",
     "consumption_rolling_mean_7",
     "consumption_rolling_mean_30",
     "consumption_rolling_std_7",
     "consumption_rolling_std_30",
-    "reporting_consumers_lag_1",
-    "reporting_consumers_lag_7",
-    "reporting_consumers_rolling_mean_7",
-    "reporting_consumers_rolling_mean_30",
+    "consumption_rolling_median_7",
+    "consumption_rolling_median_30",
+    *EXPECTED_TARGET_TREND_COLUMNS,
+    *EXPECTED_REPORTING_FEATURE_COLUMNS,
 )
 
 
@@ -80,6 +146,18 @@ def sample_daily(periods: int = 400) -> pd.DataFrame:
     )
 
 
+def sample_holidays() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "date": ["2023-01-10", "2023-01-20"],
+            "holiday_key": ["fixed_example", "religious_example"],
+            "holiday_name": ["Fixed Example", "Religious Example"],
+            "holiday_type": ["fixed_date", "religious_variable_date"],
+            "source_url": ["https://example.test/fixed", "https://example.test/religious"],
+        }
+    )
+
+
 def test_calendar_features_use_calendar_and_iso_definitions() -> None:
     features = build_forecasting_features(sample_daily())
     assert CALENDAR_COLUMNS == EXPECTED_CALENDAR_COLUMNS
@@ -98,6 +176,38 @@ def test_calendar_features_use_calendar_and_iso_definitions() -> None:
     assert features["is_weekend"].dtype == bool
 
 
+def test_calendar_encodings_are_linear_model_ready() -> None:
+    features = build_forecasting_features(sample_daily())
+    assert CALENDAR_ENCODING_COLUMNS == EXPECTED_CALENDAR_ENCODING_COLUMNS
+
+    sunday = features.iloc[0]
+    assert sunday["time_index"] == 0
+    assert sunday["day_of_year_sin"] == pytest.approx(0.0)
+    assert sunday["day_of_year_cos"] == pytest.approx(1.0)
+    assert sunday["day_of_year_sin_2"] == pytest.approx(0.0)
+    assert sunday["day_of_year_cos_2"] == pytest.approx(1.0)
+    assert sunday["is_sunday"]
+
+    monday = features.iloc[1]
+    assert monday["time_index"] == 1
+    assert not monday[list(EXPECTED_CALENDAR_ENCODING_COLUMNS[5:])].any()
+
+
+def test_holiday_and_adjacent_day_flags_use_known_calendar_dates() -> None:
+    features = build_forecasting_features(sample_daily(), holidays=sample_holidays())
+    assert HOLIDAY_FEATURE_COLUMNS == EXPECTED_HOLIDAY_FEATURE_COLUMNS
+    by_date = features.set_index("date")
+
+    assert by_date.loc["2023-01-09", "is_day_before_public_holiday"]
+    assert by_date.loc["2023-01-10", "is_public_holiday"]
+    assert not by_date.loc["2023-01-10", "is_religious_holiday"]
+    assert by_date.loc["2023-01-11", "is_day_after_public_holiday"]
+    assert by_date.loc["2023-01-20", "is_religious_holiday"]
+
+    without_holidays = build_forecasting_features(sample_daily())
+    assert not without_holidays[list(HOLIDAY_FEATURE_COLUMNS)].any().any()
+
+
 def test_existing_calendar_columns_are_recomputed_without_duplicates() -> None:
     daily = sample_daily()
     for column in CALENDAR_COLUMNS:
@@ -111,11 +221,12 @@ def test_existing_calendar_columns_are_recomputed_without_duplicates() -> None:
         pd.testing.assert_series_equal(features[column], expected[column])
 
 
-@pytest.mark.parametrize("lag_days", [1, 7, 14, 30, 365])
+@pytest.mark.parametrize("lag_days", [1, 2, 3, 7, 14, 28, 30, 365])
 def test_target_lags_use_prior_calendar_days(lag_days: int) -> None:
     daily = sample_daily()
     features = build_forecasting_features(daily)
     expected = daily["total_consumption_raw_unit"].shift(lag_days)
+    assert TARGET_LAG_COLUMNS == EXPECTED_TARGET_LAG_COLUMNS
 
     pd.testing.assert_series_equal(
         features[f"consumption_lag_{lag_days}"], expected, check_names=False
@@ -130,10 +241,26 @@ def test_target_rolling_features_use_shifted_full_windows(window_days: int) -> N
     expected_rolling = target.shift(1).rolling(
         window_days, min_periods=window_days
     )
+    assert TARGET_ROLLING_COLUMNS == EXPECTED_TARGET_ROLLING_COLUMNS
 
     pd.testing.assert_series_equal(
         features[f"consumption_rolling_mean_{window_days}"],
         expected_rolling.mean(),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features[f"consumption_rolling_median_{window_days}"],
+        expected_rolling.median(),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features[f"consumption_rolling_min_{window_days}"],
+        expected_rolling.min(),
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features[f"consumption_rolling_max_{window_days}"],
+        expected_rolling.max(),
         check_names=False,
     )
     pd.testing.assert_series_equal(
@@ -156,10 +283,33 @@ def test_target_rolling_features_use_shifted_full_windows(window_days: int) -> N
     )
 
 
+def test_target_change_and_trend_features_use_only_prior_values() -> None:
+    features = build_forecasting_features(sample_daily())
+    assert TARGET_TREND_COLUMNS == EXPECTED_TARGET_TREND_COLUMNS
+
+    pd.testing.assert_series_equal(
+        features["consumption_change_1d"],
+        features["consumption_lag_1"] - features["consumption_lag_2"],
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["consumption_same_week_change"],
+        features["consumption_lag_7"] - features["consumption_lag_14"],
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["consumption_recent_trend"],
+        features["consumption_rolling_mean_7"]
+        - features["consumption_rolling_mean_30"],
+        check_names=False,
+    )
+
+
 def test_reporting_features_use_shifted_full_windows() -> None:
     daily = sample_daily()
     features = build_forecasting_features(daily)
     reporting = daily["raw_reporting_consumers"].astype("float64")
+    assert REPORTING_FEATURE_COLUMNS == EXPECTED_REPORTING_FEATURE_COLUMNS
 
     pd.testing.assert_series_equal(
         features["reporting_consumers_lag_1"],
@@ -180,6 +330,12 @@ def test_reporting_features_use_shifted_full_windows() -> None:
             expected,
             check_names=False,
         )
+    pd.testing.assert_series_equal(
+        features["reporting_consumers_recent_trend"],
+        features["reporting_consumers_rolling_mean_7"]
+        - features["reporting_consumers_rolling_mean_30"],
+        check_names=False,
+    )
 
 
 def test_same_day_target_and_reporting_changes_do_not_change_predictors() -> None:
@@ -195,6 +351,7 @@ def test_same_day_target_and_reporting_changes_do_not_change_predictors() -> Non
     past_only_columns = [
         *TARGET_LAG_COLUMNS,
         *TARGET_ROLLING_COLUMNS,
+        *TARGET_TREND_COLUMNS,
         *REPORTING_FEATURE_COLUMNS,
     ]
     pd.testing.assert_series_equal(
@@ -218,10 +375,18 @@ def test_feature_availability_flags_retain_early_rows() -> None:
         list(EXPECTED_SHORT_TERM_FEATURE_COLUMNS)
     ].notna().all(axis=1)
     expected_yearly = expected_short_term & features["consumption_lag_365"].notna()
+    expected_baseline = features[
+        list(EXPECTED_BASELINE_PREDICTOR_COLUMNS)
+    ].notna().all(axis=1)
 
     pd.testing.assert_series_equal(
         features["has_complete_short_term_features"],
         expected_short_term,
+        check_names=False,
+    )
+    pd.testing.assert_series_equal(
+        features["has_complete_baseline_features"],
+        expected_baseline,
         check_names=False,
     )
     pd.testing.assert_series_equal(
@@ -233,6 +398,7 @@ def test_feature_availability_flags_retain_early_rows() -> None:
     assert not features.loc[29, "has_complete_short_term_features"]
     assert features.loc[30, "has_complete_short_term_features"]
     assert features["has_complete_short_term_features"].sum() == 370
+    assert features["has_complete_baseline_features"].sum() == 370
     assert not features.loc[364, "has_complete_yearly_features"]
     assert features.loc[365, "has_complete_yearly_features"]
     assert features["has_complete_yearly_features"].sum() == 35
@@ -362,11 +528,27 @@ def test_predictor_contract_excludes_current_day_and_eda_fields() -> None:
     }
 
     assert LEAKAGE_SAFE_PREDICTOR_COLUMNS == EXPECTED_PREDICTOR_COLUMNS
+    assert BASELINE_PREDICTOR_COLUMNS == EXPECTED_BASELINE_PREDICTOR_COLUMNS
     assert set(EXPECTED_PREDICTOR_COLUMNS).issubset(features.columns)
     assert set(LEAKAGE_SAFE_PREDICTOR_COLUMNS).isdisjoint(excluded)
     assert {"rolling_7d_average", "rolling_30d_average", "anomaly_type"}.isdisjoint(
         features.columns
     )
+
+
+def test_baseline_training_dataset_has_complete_explicit_contract() -> None:
+    features = build_forecasting_features(sample_daily(), holidays=sample_holidays())
+    training = build_baseline_training_dataset(features)
+
+    assert BASELINE_TRAINING_COLUMNS == (
+        "date",
+        "total_consumption_raw_unit",
+        *EXPECTED_BASELINE_PREDICTOR_COLUMNS,
+    )
+    assert training.columns.tolist() == list(BASELINE_TRAINING_COLUMNS)
+    assert len(training) == 370
+    assert training["date"].min() == pd.Timestamp("2023-01-31")
+    assert not training.drop(columns=["date"]).isna().any().any()
 
 
 def test_writer_uses_expected_processed_filename(tmp_path: Path) -> None:
@@ -381,3 +563,10 @@ def test_writer_uses_expected_processed_filename(tmp_path: Path) -> None:
     assert saved.columns.tolist() == features.columns.tolist()
     assert saved["date"].min() == features["date"].min()
     assert saved["date"].max() == features["date"].max()
+
+    training_path = tmp_path / "baseline_training_dataset.csv"
+    assert training_path.is_file()
+    saved_training = pd.read_csv(training_path, parse_dates=["date"])
+    expected_training = build_baseline_training_dataset(features)
+    assert saved_training.shape == expected_training.shape
+    assert saved_training.columns.tolist() == expected_training.columns.tolist()
