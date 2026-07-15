@@ -6,8 +6,9 @@ The repository tracks the folder instructions but not the project CSV files. Obt
 
 ```text
 data/
-|-- raw/         # Unchanged files received from the team
-`-- processed/   # Outputs created by energy-analysis
+|-- raw/         # Unchanged private files received from the team
+|-- processed/   # Private outputs created by energy-analysis
+`-- reference/   # Small public reference tables tracked in Git
 ```
 
 Place these source families in `data/raw/`:
@@ -29,4 +30,4 @@ energy-analysis
 
 If a teammate receives new source files, replace or add them in `data/raw/`, rerun the command, and tell the team exactly which source-file version changed. Processed files should be rebuilt rather than manually edited.
 
-All CSVs below `data/` are ignored by Git. `consumer_profiles.csv` and the anomaly reports contain consumer identifiers, while even aggregate tables may be sensitive operational data.
+CSVs under `raw/` and `processed/` are ignored by Git. `consumer_profiles.csv` and the anomaly reports contain consumer identifiers, while even aggregate tables may be sensitive operational data. Reviewed public reference tables under `reference/` are tracked so every teammate runs the same analysis.

@@ -45,6 +45,9 @@ dist/
 data/**/*.csv
 data/*.csv
 !data/README.md
+!data/reference/
+!data/reference/*.csv
+!data/reference/README.md
 
 # Logs and temporary outputs
 *.log

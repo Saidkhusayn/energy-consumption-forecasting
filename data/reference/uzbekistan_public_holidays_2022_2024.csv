@@ -1,0 +1,28 @@
+date,holiday_key,holiday_name,holiday_type,source_url
+2022-01-01,new_year,New Year,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2022-03-08,international_womens_day,International Women's Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2022-03-21,navruz,Navruz,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2022-05-02,eid_al_fitr,Ramadan Hayit (Eid al-Fitr),religious_variable_date,https://president.uz/oz/lists/view/5165
+2022-05-09,memory_and_honor_day,Day of Memory and Honor,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2022-07-09,eid_al_adha,Qurbon Hayit (Eid al-Adha),religious_variable_date,https://president.uz/oz/lists/view/5304
+2022-09-01,independence_day,Independence Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2022-10-01,teachers_and_mentors_day,Teacher and Mentor Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2022-12-08,constitution_day,Constitution Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2023-01-01,new_year,New Year,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2023-03-08,international_womens_day,International Women's Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2023-03-21,navruz,Navruz,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2023-04-21,eid_al_fitr,Ramadan Hayit (Eid al-Fitr),religious_variable_date,https://president.uz/oz/lists/view/6173
+2023-05-09,memory_and_honor_day,Day of Memory and Honor,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2023-06-28,eid_al_adha,Qurbon Hayit (Eid al-Adha),religious_variable_date,https://president.uz/uz/lists/view/6438
+2023-09-01,independence_day,Independence Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2023-10-01,teachers_and_mentors_day,Teacher and Mentor Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2023-12-08,constitution_day,Constitution Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2024-01-01,new_year,New Year,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2024-03-08,international_womens_day,International Women's Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2024-03-21,navruz,Navruz,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2024-04-10,eid_al_fitr,Ramadan Hayit (Eid al-Fitr),religious_variable_date,https://president.uz/oz/lists/view/7150
+2024-05-09,memory_and_honor_day,Day of Memory and Honor,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2024-06-16,eid_al_adha,Qurbon Hayit (Eid al-Adha),religious_variable_date,https://gov.uz/oz/religions/news/view/13619
+2024-09-01,independence_day,Independence Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2024-10-01,teachers_and_mentors_day,Teacher and Mentor Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2024-12-08,constitution_day,Constitution Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
