@@ -11,6 +11,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - Robust spike and drop candidates with reporting-quality context
 - Low-, medium-, and high-use consumer segments tracked over time
 - Temperature bands, heating/cooling signals, and segment sensitivity
+- Uzbekistan public-holiday comparisons with year and event-window context
 - Data-quality reports for duplicates, negative deltas, long gaps, and low coverage
 - A date-based feature table ready to join with future Uzbekistan holiday data
 
@@ -20,7 +21,8 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 .
 |-- data/
 |   |-- raw/                 # Local source CSVs; ignored by Git
-|   `-- processed/           # Rebuilt analysis tables; ignored by Git
+|   |-- processed/           # Rebuilt analysis tables; ignored by Git
+|   `-- reference/           # Reviewed public reference tables; tracked in Git
 |-- docs/
 |   |-- analysis-methods.md
 |   `-- data-dictionary.md
@@ -28,6 +30,8 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   |-- 01_system_consumption_trends.ipynb
 |   |-- 02_spike_drop_detection.ipynb
 |   |-- 03_consumer_segments.ipynb
+|   |-- 04_temperature_effects.ipynb
+|   |-- 05_holiday_effects.ipynb
 |   `-- figures/             # Reviewed chart exports
 |-- src/energy_analysis/     # Loading, preparation, features, and CLI
 |-- tests/                   # Fast tests using synthetic data
@@ -57,7 +61,7 @@ Place the shared CSV files in `data/raw/`, then build every processed table:
 energy-analysis
 ```
 
-The command reads the local raw files and writes outputs to `data/processed/`. It does not download or modify source data.
+The command reads the local raw files and the committed public-holiday reference table, then writes outputs to `data/processed/`. It does not download or modify source data.
 
 Run the notebooks:
 
@@ -118,6 +122,8 @@ Cumulative meter readings are converted into interval consumption by subtracting
 The first 30 days are marked as pipeline warm-up because earlier readings are unavailable. Spike/drop labels are review candidates, not confirmed demand events. Full definitions and limitations are in [docs/analysis-methods.md](docs/analysis-methods.md).
 
 The provided weather file covers every project date and its standard temperature fields are interpreted as Celsius. Its exact station/location and original source are not embedded in the export; confirm that provenance before using weather features for production forecasting.
+
+Holiday comparisons use the median of nearby dates on the same weekday. Low meter-reading coverage is retained and shown because it occurs on most holiday dates. With only two or three eligible observations per holiday and evenly allocated interval consumption, the results are exploratory associations rather than causal effect estimates.
 
 ## Data and Git
 
