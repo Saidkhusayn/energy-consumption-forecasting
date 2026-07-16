@@ -13,6 +13,7 @@ import pandas as pd
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
 from .holidays import prepare_public_holidays
+from .weather import build_temperature_sensitivity_features, prepare_daily_weather
 
 
 DATE_COLUMN = "date"
@@ -89,6 +90,16 @@ REPORTING_FEATURE_COLUMNS = (
     "reporting_consumers_rolling_mean_30",
     "reporting_consumers_recent_trend",
 )
+PAST_WEATHER_FEATURE_COLUMNS = (
+    "temperature_avg_lag_1_c",
+    "temperature_avg_lag_7_c",
+    "heating_degree_lag_1_c",
+    "cooling_degree_lag_1_c",
+    "temperature_extreme_intensity_lag_1_c",
+    "temperature_extreme_intensity_lag_7_c",
+    "temperature_extreme_intensity_rolling_mean_7_c",
+)
+PAST_WEATHER_AVAILABILITY_COLUMN = "has_complete_past_weather_features"
 DERIVED_QUALITY_COLUMNS = (
     "has_negative_delta",
     "has_duplicate_key",
@@ -99,6 +110,7 @@ AVAILABILITY_COLUMNS = (
     "has_complete_short_term_features",
     "has_complete_baseline_features",
     "has_complete_yearly_features",
+    PAST_WEATHER_AVAILABILITY_COLUMN,
 )
 
 SHORT_TERM_FEATURE_COLUMNS = (
@@ -124,6 +136,7 @@ LEAKAGE_SAFE_PREDICTOR_COLUMNS = (
     *TARGET_ROLLING_COLUMNS,
     *TARGET_TREND_COLUMNS,
     *REPORTING_FEATURE_COLUMNS,
+    *PAST_WEATHER_FEATURE_COLUMNS,
 )
 
 # A conservative numeric contract for a first linear-regression baseline. Raw
@@ -150,6 +163,17 @@ BASELINE_TRAINING_COLUMNS = (
     DATE_COLUMN,
     TARGET_COLUMN,
     *BASELINE_PREDICTOR_COLUMNS,
+)
+
+WEATHER_AUGMENTED_PREDICTOR_COLUMNS = (
+    *BASELINE_PREDICTOR_COLUMNS,
+    *PAST_WEATHER_FEATURE_COLUMNS,
+)
+
+WEATHER_AUGMENTED_TRAINING_COLUMNS = (
+    DATE_COLUMN,
+    TARGET_COLUMN,
+    *WEATHER_AUGMENTED_PREDICTOR_COLUMNS,
 )
 
 
@@ -293,6 +317,58 @@ def _add_holiday_features(
     ).isin(holiday_dates)
 
 
+def add_past_weather_features(
+    features: pd.DataFrame, weather: pd.DataFrame | None
+) -> pd.DataFrame:
+    """Add observed-weather history without exposing same-day observations."""
+    if DATE_COLUMN not in features:
+        raise ValueError("Forecasting features are missing column: date")
+    if features.empty:
+        raise ValueError("Cannot add weather history to an empty forecasting table")
+
+    augmented = features.copy()
+    for column in PAST_WEATHER_FEATURE_COLUMNS:
+        augmented[column] = np.nan
+    augmented[PAST_WEATHER_AVAILABILITY_COLUMN] = False
+
+    try:
+        dates = pd.to_datetime(augmented[DATE_COLUMN], errors="raise")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Column 'date' contains values that cannot be parsed") from exc
+    if not dates.eq(dates.dt.normalize()).all():
+        raise ValueError("Forecasting feature dates must be normalized to midnight")
+    date_index = pd.DatetimeIndex(dates)
+    complete_dates = pd.date_range(date_index[0], date_index[-1], freq="D")
+    if not date_index.equals(complete_dates):
+        raise ValueError(
+            "Forecasting features must have unique, ascending, complete daily dates"
+        )
+    if weather is None or weather.empty:
+        return augmented
+
+    prepared_weather = prepare_daily_weather(weather)
+    temperature_by_date = prepared_weather.set_index(DATE_COLUMN)[
+        "temperature_avg_c"
+    ]
+    temperature = dates.map(temperature_by_date).astype("float64")
+    sensitivity = build_temperature_sensitivity_features(temperature)
+    intensity = sensitivity["temperature_extreme_intensity_c"]
+
+    augmented["temperature_avg_lag_1_c"] = temperature.shift(1)
+    augmented["temperature_avg_lag_7_c"] = temperature.shift(7)
+    augmented["heating_degree_lag_1_c"] = sensitivity["heating_degree_c"].shift(1)
+    augmented["cooling_degree_lag_1_c"] = sensitivity["cooling_degree_c"].shift(1)
+    augmented["temperature_extreme_intensity_lag_1_c"] = intensity.shift(1)
+    augmented["temperature_extreme_intensity_lag_7_c"] = intensity.shift(7)
+    augmented["temperature_extreme_intensity_rolling_mean_7_c"] = (
+        intensity.shift(1).rolling(window=7, min_periods=7).mean()
+    )
+    augmented[PAST_WEATHER_AVAILABILITY_COLUMN] = augmented[
+        list(PAST_WEATHER_FEATURE_COLUMNS)
+    ].notna().all(axis=1)
+    return augmented
+
+
 def build_forecasting_features(
     daily: pd.DataFrame, holidays: pd.DataFrame | None = None
 ) -> pd.DataFrame:
@@ -368,6 +444,10 @@ def build_forecasting_features(
         - features["reporting_consumers_rolling_mean_30"]
     )
 
+    for column in PAST_WEATHER_FEATURE_COLUMNS:
+        features[column] = np.nan
+    features[PAST_WEATHER_AVAILABILITY_COLUMN] = False
+
     features["has_negative_delta"] = features["negative_delta_count"].gt(0)
     features["has_duplicate_key"] = features["duplicate_key_rows"].gt(0)
     features["has_long_gap_gt_7"] = features["long_gap_gt_7_count"].gt(0)
@@ -407,8 +487,37 @@ def build_baseline_training_dataset(features: pd.DataFrame) -> pd.DataFrame:
     return training.reset_index(drop=True)
 
 
+def build_weather_augmented_training_dataset(
+    features: pd.DataFrame,
+) -> pd.DataFrame:
+    """Select complete rows for a controlled baseline-plus-weather experiment."""
+    availability_columns = (
+        "has_complete_baseline_features",
+        PAST_WEATHER_AVAILABILITY_COLUMN,
+    )
+    required = {*WEATHER_AUGMENTED_TRAINING_COLUMNS, *availability_columns}
+    missing = sorted(required - set(features.columns))
+    if missing:
+        raise ValueError(
+            "Forecasting features are missing weather-training columns: "
+            + ", ".join(missing)
+        )
+
+    eligible = pd.Series(True, index=features.index)
+    for column in availability_columns:
+        eligible &= _coerce_boolean_flag(features[column], column)
+    training = features.loc[
+        eligible, list(WEATHER_AUGMENTED_TRAINING_COLUMNS)
+    ].copy()
+    if training.drop(columns=[DATE_COLUMN]).isna().any().any():
+        raise ValueError(
+            "Weather-augmented training dataset contains missing numeric values"
+        )
+    return training.reset_index(drop=True)
+
+
 def write_forecasting_features(features: pd.DataFrame, output_dir: Path) -> None:
-    """Write full features and the complete-row linear-baseline table."""
+    """Write full, baseline, and baseline-plus-weather training tables."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     features.to_csv(
@@ -418,6 +527,11 @@ def write_forecasting_features(features: pd.DataFrame, output_dir: Path) -> None
     )
     build_baseline_training_dataset(features).to_csv(
         output_dir / "baseline_training_dataset.csv",
+        index=False,
+        date_format="%Y-%m-%d",
+    )
+    build_weather_augmented_training_dataset(features).to_csv(
+        output_dir / "weather_augmented_training_dataset.csv",
         index=False,
         date_format="%Y-%m-%d",
     )

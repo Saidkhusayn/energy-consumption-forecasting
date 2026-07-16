@@ -50,7 +50,33 @@ Known-in-advance features include a linear time index, annual sine/cosine terms 
 
 Current-day reporting and quality fields are retained as diagnostic context, not treated as past-only predictors. Current-day reporting ratios are omitted. Centered anomaly features, current-inclusive EDA rolling averages, and consumer segments assigned from full-period behavior are also excluded. Consumer segments would require recalculation using training-period-only information before predictive use.
 
-Weather is not in the baseline predictor contract. Its station/location and original source are unconfirmed, and same-day observed temperature would not be available for a future date. It can be added later only with confirmed provenance and a weather-forecast availability contract.
+Same-day observed weather is not in the forecasting predictor contract or the
+baseline training table. When the optional weather file is present, observed
+average temperature is aligned to the complete daily spine before creating
+one-day and seven-day lags. Prior-day heating and cooling degrees use the same
+18 C and 22 C exploratory bases as the EDA. Extreme-intensity lags use one and
+seven days, and the seven-day extreme-intensity mean is calculated from
+`temperature_extreme_intensity_c.shift(1)` with a complete seven-day window.
+Missing weather dates or average-temperature values remain missing and do not
+remove forecasting rows. A separate availability flag identifies dates on
+which every optional weather-history field is complete. These past-observation
+features are part of
+`LEAKAGE_SAFE_PREDICTOR_COLUMNS` but remain outside the conservative
+`BASELINE_PREDICTOR_COLUMNS` contract. The explicit
+`WEATHER_AUGMENTED_PREDICTOR_COLUMNS` contract appends only these seven fields
+to the baseline, and `weather_augmented_training_dataset.csv` keeps rows where
+both feature groups are complete. This supports a controlled ablation without
+changing the original baseline definition.
+
+The weather station/location and original source are unconfirmed. Lagged
+observed weather is acceptable for the current retrospective experiment, but
+operational use assumes each prior-day observation was finalized before the
+forecast issue cutoff. The export has no weather observation-release timestamp
+with which to verify that assumption, and observed weather for a target date is
+not necessarily known at forecast time.
+A production same-day or future temperature feature requires archived weather
+forecasts with issue-time and valid-time metadata; realized target-date weather
+must not be substituted.
 
 These features are past-only relative to the completed daily table. Daily consumption is allocated retrospectively when a cumulative interval endpoint reading is available, so a production forecast must also confirm when each allocated target became observable. The current source contract has reading dates but no separate ingestion or release timestamps for reconstructing point-in-time snapshots.
 
@@ -80,6 +106,18 @@ Primary temperature charts exclude pipeline warm-up and low-reporting days. They
 - Consumption deviation from its trailing 30-day average, reducing long seasonal trend effects.
 - Exploratory heating degrees below 18 C and cooling degrees above 22 C.
 - Average daily consumption per contributing consumer for each stable segment.
+
+The EDA also combines its cold and hot terms as:
+
+```text
+temperature_extreme_intensity_c =
+    max(18 - temperature_avg_c, 0)
+    + max(temperature_avg_c - 22, 0)
+```
+
+The value is zero from 18 C through 22 C, increases below 18 C, and increases
+above 22 C. The bases are the repository's current exploratory defaults; they
+have not been optimized or proven to be the best thresholds.
 
 Temperature response is expected to be nonlinear, so a single Pearson correlation is not treated as the main conclusion. The notebook includes a quadratic descriptive fit and temperature-bin averages. These describe association, not causation.
 

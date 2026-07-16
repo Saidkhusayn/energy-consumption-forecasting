@@ -7,7 +7,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 ## What Is Included
 
 - Daily consumption with 7-day and 30-day rolling averages
-- Leakage-safe calendar, holiday, lag, rolling, and trend features for forecasting
+- Leakage-safe calendar, holiday, lag, rolling, trend, and optional observed-weather-history features for forecasting
 - A complete-row baseline training table with an explicit predictor contract
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
@@ -68,8 +68,28 @@ The generated forecasting outputs are:
 
 - `data/processed/daily_forecasting_features.csv`: the complete timeline, target, diagnostics, all past-only features, and availability flags.
 - `data/processed/baseline_training_dataset.csv`: complete rows containing `date`, the continuous target, and the conservative predictors listed in `BASELINE_PREDICTOR_COLUMNS`.
+- `data/processed/weather_augmented_training_dataset.csv`: the same baseline rows and predictors plus the seven past-weather fields listed in `WEATHER_AUGMENTED_PREDICTOR_COLUMNS`; it is empty when weather is unavailable.
 
-With the current data, the baseline table contains 1,066 dates from 2022-01-31 through 2024-12-31 and 33 predictors. It is ready for a chronological train/validation split, but no model is trained by the processing command.
+The full forecasting table always includes optional columns for one-day and
+seven-day average-temperature lags,
+prior-day heating and cooling degrees, and lagged/rolling temperature-extreme
+intensity. They are populated when daily weather is available, and a separate
+flag marks dates on which the complete weather-history set is available. These
+optional columns are not added to the conservative baseline training table.
+Instead, the separate weather-augmented table provides an explicit comparison
+contract, so modeling can test temperature features without silently changing
+the original baseline. A run without weather writes that table with headers and
+zero rows and removes stale generated weather EDA tables from the selected
+processed output directory.
+
+The generic calendar, holiday, consumption-history, and reporting-history
+feature engineering predates this addition. The weather-history fields are
+candidate predictors derived from the nonlinear EDA pattern; no experiment has
+yet shown that they improve out-of-sample forecast accuracy. Later modeling
+must compare otherwise identical chronological evaluations with and without
+these temperature features.
+
+With the current data, both training tables contain 1,066 dates from 2022-01-31 through 2024-12-31. The baseline has 33 predictors and the weather-augmented comparison has 40. They are ready for identical chronological train/validation splits, but no model is trained by the processing command.
 
 Run the notebooks:
 
@@ -135,7 +155,34 @@ The EDA and forecasting tables serve different purposes. In `daily_consumption_f
 
 The forecasting target is a continuous consumption value, so the appropriate first model is linear regression or a regularized linear regressor, not logistic regression. Logistic regression is for categorical outcomes. See [docs/forecasting-readiness.md](docs/forecasting-readiness.md) for the feature groups and training handoff.
 
-The provided weather file covers every project date and its standard temperature fields are interpreted as Celsius. Its exact station/location and original source are not embedded in the export; confirm that provenance before using weather features for production forecasting.
+The retrospective weather EDA uses exploratory heating and cooling bases of 18 C
+and 22 C. Its combined nonlinear feature is:
+
+```text
+temperature_extreme_intensity_c =
+    max(18 - temperature_avg_c, 0)
+    + max(temperature_avg_c - 22, 0)
+```
+
+The intensity is zero between the two bases and increases in either colder or
+hotter conditions. These are current exploratory defaults derived from the EDA
+setup, not proven optimal thresholds, and the observed association is not a
+causal result.
+
+Same-day temperature, heating/cooling degrees, and extreme intensity remain in
+the retrospective weather outputs. Only shifted observed-weather features enter
+the leakage-safe forecasting contract, and their seven-day mean uses a complete
+window from `temperature_extreme_intensity_c.shift(1)`. Lagged observed weather
+is a past-dated candidate for this retrospective experiment. Its use assumes the
+prior observation was finalized before the forecast issue cutoff, which cannot
+be verified from the current export because it lacks release timestamps. A
+production target-date temperature feature requires archived weather forecasts
+rather than realized weather.
+
+The provided weather file covers every project date and its standard temperature
+fields are interpreted as Celsius. Its exact station/location and original
+source are not embedded in the export; confirm that provenance before production
+use.
 
 Holiday comparisons use the median of nearby dates on the same weekday. Low meter-reading coverage is retained and shown because it occurs on most holiday dates. With only two or three eligible observations per holiday and evenly allocated interval consumption, the results are exploratory associations rather than causal effect estimates.
 

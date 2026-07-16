@@ -1,9 +1,16 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from energy_analysis.features import EDAArtifacts
-from energy_analysis.weather import build_weather_artifacts, prepare_daily_weather
+from energy_analysis.weather import (
+    build_temperature_sensitivity_features,
+    build_weather_artifacts,
+    prepare_daily_weather,
+    write_weather_artifacts,
+)
 
 
 def sample_eda() -> EDAArtifacts:
@@ -50,6 +57,39 @@ def test_prepare_weather_rejects_duplicate_dates() -> None:
         prepare_daily_weather(duplicated)
 
 
+def test_temperature_sensitivity_uses_exploratory_heating_and_cooling_bases() -> None:
+    temperature = pd.Series([-5.0, 18.0, 20.0, 22.0, 35.0, np.nan])
+
+    sensitivity = build_temperature_sensitivity_features(temperature)
+
+    assert sensitivity["heating_degree_c"].tolist()[:5] == [23.0, 0.0, 0.0, 0.0, 0.0]
+    assert sensitivity["cooling_degree_c"].tolist()[:5] == [0.0, 0.0, 0.0, 0.0, 13.0]
+    assert sensitivity["temperature_extreme_intensity_c"].tolist()[:5] == [
+        23.0,
+        0.0,
+        0.0,
+        0.0,
+        13.0,
+    ]
+    assert sensitivity.iloc[-1].isna().all()
+
+
+@pytest.mark.parametrize("non_finite", [np.inf, -np.inf])
+def test_temperature_sensitivity_rejects_non_finite_values(
+    non_finite: float,
+) -> None:
+    with pytest.raises(ValueError, match="finite values or missing values"):
+        build_temperature_sensitivity_features(pd.Series([20.0, non_finite]))
+
+
+def test_weather_preparation_rejects_non_finite_temperature_fields() -> None:
+    weather = sample_weather()
+    weather.loc[1, "tmin"] = np.inf
+
+    with pytest.raises(ValueError, match="temperature_min_c.*finite values"):
+        prepare_daily_weather(weather)
+
+
 def test_weather_features_join_dates_and_calculate_degree_values() -> None:
     artifacts = build_weather_artifacts(sample_eda(), sample_weather())
     daily = artifacts.daily_consumption_weather
@@ -57,6 +97,7 @@ def test_weather_features_join_dates_and_calculate_degree_values() -> None:
     assert daily["temperature_avg_c"].tolist() == [0.0, 10.0, 20.0, 30.0]
     assert daily["heating_degree_c"].tolist() == [18.0, 8.0, 0.0, 0.0]
     assert daily["cooling_degree_c"].tolist() == [0.0, 0.0, 0.0, 8.0]
+    assert daily["temperature_extreme_intensity_c"].tolist() == [18.0, 8.0, 0.0, 8.0]
     assert daily["temperature_band"].astype(str).tolist() == [
         "Cold (<5 C)",
         "Cool (5-15 C)",
@@ -67,3 +108,34 @@ def test_weather_features_join_dates_and_calculate_degree_values() -> None:
         artifacts.daily_segment_weather.loc[0, "consumption_per_contributing_consumer"],
         2.0,
     )
+
+
+def test_weather_writer_preserves_temperature_sensitivity_features(
+    tmp_path: Path,
+) -> None:
+    artifacts = build_weather_artifacts(sample_eda(), sample_weather())
+
+    write_weather_artifacts(artifacts, tmp_path)
+
+    expected_files = {
+        "daily_weather.csv",
+        "daily_consumption_weather.csv",
+        "daily_segment_weather.csv",
+    }
+    assert {path.name for path in tmp_path.glob("*.csv")} == expected_files
+    saved_weather = pd.read_csv(tmp_path / "daily_weather.csv")
+    saved_consumption_weather = pd.read_csv(
+        tmp_path / "daily_consumption_weather.csv"
+    )
+    assert saved_weather["temperature_extreme_intensity_c"].tolist() == [
+        18.0,
+        8.0,
+        0.0,
+        8.0,
+    ]
+    assert saved_consumption_weather["temperature_extreme_intensity_c"].tolist() == [
+        18.0,
+        8.0,
+        0.0,
+        8.0,
+    ]

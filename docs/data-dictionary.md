@@ -19,8 +19,9 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `daily_system_consumption.csv` | Daily system total, contributing intervals, and quality counts | No |
 | `monthly_system_consumption.csv` | Monthly totals, daily averages, and quality counts | No |
 | `daily_consumption_features.csv` | Calendar, rolling-average, anomaly, and quality features | No |
-| `daily_forecasting_features.csv` | Past-only forecasting features plus target and quality context | No |
+| `daily_forecasting_features.csv` | Past-only forecasting features, optional weather history, target, and quality context | No |
 | `baseline_training_dataset.csv` | Complete target and predictor rows for a first regression baseline | No |
+| `weather_augmented_training_dataset.csv` | Baseline rows plus seven complete past-weather predictors for a controlled comparison | No |
 | `consumer_profiles.csv` | Per-consumer behavior and stable consumption segment | Yes |
 | `daily_consumption_by_segment.csv` | Daily aggregate totals for the three segments | No |
 | `monthly_consumption_by_segment.csv` | Monthly segment totals, averages, and shares | No |
@@ -79,15 +80,21 @@ The rolling averages and centered anomaly fields above are intended for retrospe
 | `reporting_consumers_lag_1`, `reporting_consumers_lag_7` | Raw reporting-consumer count from the stated prior day |
 | `reporting_consumers_rolling_mean_7`, `reporting_consumers_rolling_mean_30` | Full-window mean of reporting counts after `shift(1)` |
 | `reporting_consumers_recent_trend` | Prior 7-day reporting mean minus prior 30-day reporting mean |
+| `temperature_avg_lag_1_c`, `temperature_avg_lag_7_c` | Observed average temperature one or seven calendar days earlier |
+| `heating_degree_lag_1_c` | Exploratory heating degrees from the prior day, `max(18 - prior temperature, 0)` |
+| `cooling_degree_lag_1_c` | Exploratory cooling degrees from the prior day, `max(prior temperature - 22, 0)` |
+| `temperature_extreme_intensity_lag_1_c`, `temperature_extreme_intensity_lag_7_c` | Combined cold/hot intensity from one or seven days earlier |
+| `temperature_extreme_intensity_rolling_mean_7_c` | Complete seven-day mean of prior extreme intensity, calculated after `shift(1)` |
 | `has_negative_delta` | `negative_delta_count` is greater than zero on the current date |
 | `has_duplicate_key` | `duplicate_key_rows` is greater than zero on the current date |
 | `has_long_gap_gt_7` | `long_gap_gt_7_count` is greater than zero on the current date |
 | `has_low_reporting_coverage` | Boolean mapping of `low_reporting_coverage_flag` on the current date |
-| `has_complete_short_term_features` | Every non-yearly lag and full-window rolling feature is available |
+| `has_complete_short_term_features` | Every target- and reporting-history field in `SHORT_TERM_FEATURE_COLUMNS` is available; optional weather history is not included |
 | `has_complete_baseline_features` | Every predictor in `BASELINE_PREDICTOR_COLUMNS` is available |
 | `has_complete_yearly_features` | Short-term features and `consumption_lag_365` are available |
+| `has_complete_past_weather_features` | Every optional lagged/rolling observed-weather field is available; false when no weather file is present |
 
-Early rows with unavailable lags or incomplete rolling windows remain in the full output with missing feature values. `baseline_training_dataset.csv` filters to complete baseline rows and contains only `date`, `total_consumption_raw_unit`, and `BASELINE_PREDICTOR_COLUMNS`. Current-day reporting, interval, and quality fields are retained in the full table for diagnostics, not included in the same-day predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segments, and weather fields are excluded.
+Early rows with unavailable lags or incomplete rolling windows remain in the full output with missing feature values. The optional weather-history columns are always present in the schema and are populated only when weather input is available. Missing weather dates or values do not remove daily rows, and the complete seven-day rolling feature remains missing until all seven prior calendar days are available. `baseline_training_dataset.csv` contains `date`, `total_consumption_raw_unit`, and `BASELINE_PREDICTOR_COLUMNS`. `weather_augmented_training_dataset.csv` uses the same contract plus `PAST_WEATHER_FEATURE_COLUMNS` and keeps only dates on which both groups are complete; without weather it contains headers and zero rows. Current-day reporting, interval, and quality fields are retained in the full table for diagnostics, not included in the same-day predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segments, and same-day observed weather fields are excluded.
 
 ## Weather Fields
 
@@ -100,7 +107,14 @@ Early rows with unavailable lags or incomplete rolling windows remain in the ful
 | `consumption_deviation_from_30d_pct` | Daily consumption difference from its trailing 30-day average |
 | `heating_degree_c` | Exploratory degrees below the 18 C heating base |
 | `cooling_degree_c` | Exploratory degrees above the 22 C cooling base |
+| `temperature_extreme_intensity_c` | Sum of heating and cooling degrees; zero from 18 C through 22 C and positive under colder or hotter conditions |
 | `temperature_band` | Cold, cool, mild, or hot daily average category |
+
+The unlagged weather fields above are same-day observed-weather EDA fields.
+They are not same-day forecasting predictors. The 18 C and 22 C bases are
+exploratory defaults rather than optimized thresholds. Production target-date
+weather predictors require archived forecasts; the forecasting table currently
+uses only lagged observed weather.
 
 ## Holiday Fields
 
