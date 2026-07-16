@@ -4,6 +4,7 @@ The feature-engineering stage is complete when `energy-analysis` creates these f
 
 - `daily_forecasting_features.csv` for feature review, diagnostics, and optional experiments.
 - `baseline_training_dataset.csv` for the first regression baseline.
+- `weather_augmented_training_dataset.csv` for the controlled baseline-plus-weather comparison; it has headers and no rows when weather is unavailable.
 
 ## Prediction Contract
 
@@ -12,7 +13,7 @@ The feature-engineering stage is complete when `energy-analysis` creates these f
 - Baseline model family: linear regression or regularized linear regression.
 - Split method: chronological only. Never randomly shuffle daily rows.
 - Date handling: use `date` to split and evaluate; do not pass the raw date string to the model.
-- Predictors: import `BASELINE_PREDICTOR_COLUMNS` from `energy_analysis.forecasting`. Do not infer predictors by selecting every numeric column.
+- Predictors: import `BASELINE_PREDICTOR_COLUMNS` for the baseline or `WEATHER_AUGMENTED_PREDICTOR_COLUMNS` for the temperature experiment. Do not infer predictors by selecting every numeric column.
 
 ## Baseline Feature Groups
 
@@ -35,6 +36,12 @@ that they improve out-of-sample accuracy. A later experiment must compare the
 same chronological splits, models, and metrics with and without the temperature
 features.
 
+`weather_augmented_training_dataset.csv` makes that comparison explicit. It
+contains the same date, target, and 33 baseline predictors plus the seven
+past-weather predictors. With the current complete weather series, it has the
+same 1,066 dates as the baseline table, so row differences cannot distort the
+comparison.
+
 ## Excluded Inputs
 
 - Same-day consumption, reporting counts, and quality flags
@@ -46,4 +53,4 @@ Lagged observed weather is included only as a retrospective, past-dated forecast
 
 ## Next Modeling Step
 
-When model training begins, use an earlier period for training and a later period for validation, keep the final period untouched for testing, fit preprocessing only on the training period, and compare against a simple persistence forecast such as the previous day or previous week. No model is trained by the current pipeline.
+When model training begins, use an earlier period for training and a later period for validation, keep the final period untouched for testing, fit preprocessing only on the training period, and compare against a simple persistence forecast such as the previous day or previous week. Evaluate the baseline and weather-augmented tables on the exact same dates, splits, model family, preprocessing, and metrics. No model is trained by the current pipeline.

@@ -62,7 +62,11 @@ remove forecasting rows. A separate availability flag identifies dates on
 which every optional weather-history field is complete. These past-observation
 features are part of
 `LEAKAGE_SAFE_PREDICTOR_COLUMNS` but remain outside the conservative
-`BASELINE_PREDICTOR_COLUMNS` contract.
+`BASELINE_PREDICTOR_COLUMNS` contract. The explicit
+`WEATHER_AUGMENTED_PREDICTOR_COLUMNS` contract appends only these seven fields
+to the baseline, and `weather_augmented_training_dataset.csv` keeps rows where
+both feature groups are complete. This supports a controlled ablation without
+changing the original baseline definition.
 
 The weather station/location and original source are unconfirmed. Lagged
 observed weather is acceptable for the current retrospective experiment, but

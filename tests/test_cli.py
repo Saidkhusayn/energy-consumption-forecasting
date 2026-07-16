@@ -67,6 +67,10 @@ def test_pipeline_writes_forecasting_table_without_weather(
     assert forecasting["date"].min() == dates.min()
     assert forecasting["date"].max() == dates.max()
     assert forecasting[list(PAST_WEATHER_FEATURE_COLUMNS)].isna().all().all()
+    weather_training = pd.read_csv(
+        output_dir / "weather_augmented_training_dataset.csv"
+    )
+    assert weather_training.empty
     assert not (output_dir / "daily_weather.csv").exists()
 
 
@@ -92,6 +96,9 @@ def test_pipeline_augments_forecasting_table_when_weather_is_available(
         output_dir / "daily_forecasting_features.csv", parse_dates=["date"]
     )
     daily_weather = pd.read_csv(output_dir / "daily_weather.csv")
+    weather_training = pd.read_csv(
+        output_dir / "weather_augmented_training_dataset.csv"
+    )
     assert len(forecasting) == len(dates)
     assert forecasting["temperature_avg_lag_1_c"].notna().sum() == 39
     assert (
@@ -106,6 +113,8 @@ def test_pipeline_augments_forecasting_table_when_weather_is_available(
         0.0,
         8.0,
     ]
+    assert len(weather_training) == 10
+    assert len(weather_training.columns) == 42
 
 
 def test_pipeline_removes_stale_weather_outputs_when_weather_is_removed(

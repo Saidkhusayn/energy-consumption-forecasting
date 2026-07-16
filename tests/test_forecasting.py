@@ -19,9 +19,12 @@ from energy_analysis.forecasting import (
     TARGET_LAG_COLUMNS,
     TARGET_ROLLING_COLUMNS,
     TARGET_TREND_COLUMNS,
+    WEATHER_AUGMENTED_PREDICTOR_COLUMNS,
+    WEATHER_AUGMENTED_TRAINING_COLUMNS,
     add_past_weather_features,
     build_baseline_training_dataset,
     build_forecasting_features,
+    build_weather_augmented_training_dataset,
     write_forecasting_features,
 )
 
@@ -135,6 +138,10 @@ EXPECTED_BASELINE_PREDICTOR_COLUMNS = (
     "consumption_rolling_median_30",
     *EXPECTED_TARGET_TREND_COLUMNS,
     *EXPECTED_REPORTING_FEATURE_COLUMNS,
+)
+EXPECTED_WEATHER_AUGMENTED_PREDICTOR_COLUMNS = (
+    *EXPECTED_BASELINE_PREDICTOR_COLUMNS,
+    *EXPECTED_PAST_WEATHER_FEATURE_COLUMNS,
 )
 
 
@@ -796,6 +803,36 @@ def test_baseline_training_dataset_has_complete_explicit_contract() -> None:
     assert not training.drop(columns=["date"]).isna().any().any()
 
 
+def test_weather_augmented_training_dataset_has_explicit_comparison_contract() -> None:
+    features = add_past_weather_features(
+        build_forecasting_features(sample_daily()), sample_weather()
+    )
+
+    training = build_weather_augmented_training_dataset(features)
+
+    assert WEATHER_AUGMENTED_PREDICTOR_COLUMNS == (
+        EXPECTED_WEATHER_AUGMENTED_PREDICTOR_COLUMNS
+    )
+    assert WEATHER_AUGMENTED_TRAINING_COLUMNS == (
+        "date",
+        "total_consumption_raw_unit",
+        *EXPECTED_WEATHER_AUGMENTED_PREDICTOR_COLUMNS,
+    )
+    assert training.columns.tolist() == list(WEATHER_AUGMENTED_TRAINING_COLUMNS)
+    assert len(training) == 370
+    assert training["date"].min() == pd.Timestamp("2023-01-31")
+    assert not training.drop(columns=["date"]).isna().any().any()
+
+
+def test_weather_augmented_training_dataset_is_empty_without_weather() -> None:
+    features = build_forecasting_features(sample_daily(periods=40))
+
+    training = build_weather_augmented_training_dataset(features)
+
+    assert training.empty
+    assert training.columns.tolist() == list(WEATHER_AUGMENTED_TRAINING_COLUMNS)
+
+
 def test_writer_uses_expected_processed_filename(tmp_path: Path) -> None:
     features = add_past_weather_features(
         build_forecasting_features(sample_daily(periods=40)), sample_weather(periods=40)
@@ -820,3 +857,14 @@ def test_writer_uses_expected_processed_filename(tmp_path: Path) -> None:
     assert saved_training.shape == expected_training.shape
     assert saved_training.columns.tolist() == expected_training.columns.tolist()
     assert set(PAST_WEATHER_FEATURE_COLUMNS).isdisjoint(saved_training.columns)
+
+    weather_training_path = tmp_path / "weather_augmented_training_dataset.csv"
+    assert weather_training_path.is_file()
+    saved_weather_training = pd.read_csv(
+        weather_training_path, parse_dates=["date"]
+    )
+    expected_weather_training = build_weather_augmented_training_dataset(features)
+    assert saved_weather_training.shape == expected_weather_training.shape
+    assert saved_weather_training.columns.tolist() == list(
+        WEATHER_AUGMENTED_TRAINING_COLUMNS
+    )

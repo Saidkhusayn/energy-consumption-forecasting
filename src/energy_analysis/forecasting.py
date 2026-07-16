@@ -165,6 +165,17 @@ BASELINE_TRAINING_COLUMNS = (
     *BASELINE_PREDICTOR_COLUMNS,
 )
 
+WEATHER_AUGMENTED_PREDICTOR_COLUMNS = (
+    *BASELINE_PREDICTOR_COLUMNS,
+    *PAST_WEATHER_FEATURE_COLUMNS,
+)
+
+WEATHER_AUGMENTED_TRAINING_COLUMNS = (
+    DATE_COLUMN,
+    TARGET_COLUMN,
+    *WEATHER_AUGMENTED_PREDICTOR_COLUMNS,
+)
+
 
 def _coerce_boolean_flag(series: pd.Series, column_name: str) -> pd.Series:
     """Coerce common boolean representations without making strings truthy."""
@@ -476,8 +487,37 @@ def build_baseline_training_dataset(features: pd.DataFrame) -> pd.DataFrame:
     return training.reset_index(drop=True)
 
 
+def build_weather_augmented_training_dataset(
+    features: pd.DataFrame,
+) -> pd.DataFrame:
+    """Select complete rows for a controlled baseline-plus-weather experiment."""
+    availability_columns = (
+        "has_complete_baseline_features",
+        PAST_WEATHER_AVAILABILITY_COLUMN,
+    )
+    required = {*WEATHER_AUGMENTED_TRAINING_COLUMNS, *availability_columns}
+    missing = sorted(required - set(features.columns))
+    if missing:
+        raise ValueError(
+            "Forecasting features are missing weather-training columns: "
+            + ", ".join(missing)
+        )
+
+    eligible = pd.Series(True, index=features.index)
+    for column in availability_columns:
+        eligible &= _coerce_boolean_flag(features[column], column)
+    training = features.loc[
+        eligible, list(WEATHER_AUGMENTED_TRAINING_COLUMNS)
+    ].copy()
+    if training.drop(columns=[DATE_COLUMN]).isna().any().any():
+        raise ValueError(
+            "Weather-augmented training dataset contains missing numeric values"
+        )
+    return training.reset_index(drop=True)
+
+
 def write_forecasting_features(features: pd.DataFrame, output_dir: Path) -> None:
-    """Write full features and the complete-row linear-baseline table."""
+    """Write full, baseline, and baseline-plus-weather training tables."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     features.to_csv(
@@ -487,6 +527,11 @@ def write_forecasting_features(features: pd.DataFrame, output_dir: Path) -> None
     )
     build_baseline_training_dataset(features).to_csv(
         output_dir / "baseline_training_dataset.csv",
+        index=False,
+        date_format="%Y-%m-%d",
+    )
+    build_weather_augmented_training_dataset(features).to_csv(
+        output_dir / "weather_augmented_training_dataset.csv",
         index=False,
         date_format="%Y-%m-%d",
     )

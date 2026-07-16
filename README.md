@@ -68,15 +68,18 @@ The generated forecasting outputs are:
 
 - `data/processed/daily_forecasting_features.csv`: the complete timeline, target, diagnostics, all past-only features, and availability flags.
 - `data/processed/baseline_training_dataset.csv`: complete rows containing `date`, the continuous target, and the conservative predictors listed in `BASELINE_PREDICTOR_COLUMNS`.
+- `data/processed/weather_augmented_training_dataset.csv`: the same baseline rows and predictors plus the seven past-weather fields listed in `WEATHER_AUGMENTED_PREDICTOR_COLUMNS`; it is empty when weather is unavailable.
 
 The full forecasting table always includes optional columns for one-day and
 seven-day average-temperature lags,
 prior-day heating and cooling degrees, and lagged/rolling temperature-extreme
 intensity. They are populated when daily weather is available, and a separate
 flag marks dates on which the complete weather-history set is available. These
-optional columns are not added to the conservative baseline training table, so
-missing weather history does not remove forecasting dates. A run without a
-weather input also removes stale generated weather EDA tables from the selected
+optional columns are not added to the conservative baseline training table.
+Instead, the separate weather-augmented table provides an explicit comparison
+contract, so modeling can test temperature features without silently changing
+the original baseline. A run without weather writes that table with headers and
+zero rows and removes stale generated weather EDA tables from the selected
 processed output directory.
 
 The generic calendar, holiday, consumption-history, and reporting-history
@@ -86,7 +89,7 @@ yet shown that they improve out-of-sample forecast accuracy. Later modeling
 must compare otherwise identical chronological evaluations with and without
 these temperature features.
 
-With the current data, the baseline table contains 1,066 dates from 2022-01-31 through 2024-12-31 and 33 predictors. It is ready for a chronological train/validation split, but no model is trained by the processing command.
+With the current data, both training tables contain 1,066 dates from 2022-01-31 through 2024-12-31. The baseline has 33 predictors and the weather-augmented comparison has 40. They are ready for identical chronological train/validation splits, but no model is trained by the processing command.
 
 Run the notebooks:
 

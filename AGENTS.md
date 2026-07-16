@@ -46,6 +46,7 @@ Before editing:
 - Spike/drop candidates use a centered 29-day rolling median, rolling MAD, and a 4.5 score threshold.
 - Forecasting target and reporting rolling features use `shift(1)` and complete 7-day or 30-day windows.
 - Baseline predictors are the explicit `BASELINE_PREDICTOR_COLUMNS` contract; do not select every numeric column automatically.
+- Weather comparisons append only `PAST_WEATHER_FEATURE_COLUMNS` through the explicit `WEATHER_AUGMENTED_PREDICTOR_COLUMNS` contract and must use the same eligible dates and chronological split as the baseline.
 - Forecasting calendar features use annual Fourier terms and weekday indicators with Monday as the reference.
 - Holiday and adjacent-day flags are known-in-advance predictors loaded from the committed reference table.
 - Current-inclusive EDA trends, centered anomalies, and full-period segments are not same-day predictors.

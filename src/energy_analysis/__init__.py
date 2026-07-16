@@ -6,6 +6,7 @@ from .forecasting import (
     add_past_weather_features,
     build_baseline_training_dataset,
     build_forecasting_features,
+    build_weather_augmented_training_dataset,
     write_forecasting_features,
 )
 from .io import (
@@ -28,6 +29,7 @@ __all__ = [
     "build_eda_artifacts",
     "build_forecasting_features",
     "build_temperature_sensitivity_features",
+    "build_weather_augmented_training_dataset",
     "build_weather_artifacts",
     "load_account_balances",
     "load_daily_weather",

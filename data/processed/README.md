@@ -8,6 +8,7 @@ The notebooks read these files directly:
 daily_consumption_features.csv
 daily_forecasting_features.csv
 baseline_training_dataset.csv
+weather_augmented_training_dataset.csv
 consumer_profiles.csv
 daily_consumption_by_segment.csv
 monthly_consumption_by_segment.csv
