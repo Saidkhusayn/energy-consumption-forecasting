@@ -31,10 +31,9 @@ The full feature table also includes optional 2-, 3-, 30-, and 365-day lags plus
 
 The generic calendar, holiday, consumption-history, and reporting-history
 feature engineering was already complete before this EDA-driven addition. The
-temperature fields are candidate predictors only: no evaluation has yet shown
-that they improve out-of-sample accuracy. A later experiment must compare the
-same chronological splits, models, and metrics with and without the temperature
-features.
+temperature fields improve the retrospective development comparison under the
+same chronological windows. They remain research-only because the current
+export does not prove operational availability at the forecast issue time.
 
 `weather_augmented_training_dataset.csv` makes that comparison explicit. It
 contains the same date, target, and 33 baseline predictors plus the seven
@@ -59,6 +58,10 @@ training-only preprocessing, and identical dates for weather-free and weather
 comparisons. See [modeling-methods.md](modeling-methods.md) for the complete
 contract. `energy-analysis` still performs preparation only and never trains a
 model implicitly.
+
+Controlled selection and final fitting are implemented by
+`energy-select-model`. The selected weather-free artifact is consumed by
+`energy-predict-next-day`.
 
 ## Next-Day Inference
 

@@ -7,6 +7,8 @@ Follow the root README quick start, place the approved source files in `data/raw
 ```bash
 energy-analysis
 energy-train-baselines
+energy-select-model
+energy-predict-next-day
 python -m pytest
 ```
 
@@ -18,6 +20,8 @@ python -m pytest
 - Add or update tests when changing column contracts, interval rules, features, or segment definitions.
 - Do not stage raw or processed CSVs. Review `git status --short` before every commit.
 - Execute changed notebooks from top to bottom and check their saved figures before requesting review.
+- Regenerate and visually inspect tracked model reports when model behavior changes.
+- Never select or tune a candidate using the final holdout.
 
 ## Commits
 

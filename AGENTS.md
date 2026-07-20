@@ -20,6 +20,9 @@ Before editing:
 - `src/energy_analysis/modeling.py`: chronological backtests, baseline regressors, metrics, and evaluation artifacts.
 - `src/energy_analysis/model_reporting.py`: local presentation summaries, tables, and figures from model artifacts.
 - `src/energy_analysis/modeling_cli.py`: the supported model-evaluation entry point, installed as `energy-train-baselines`.
+- `src/energy_analysis/model_selection.py`: development-only candidate comparison, selection, holdout audit, and fitted artifact.
+- `src/energy_analysis/model_selection_reporting.py`: tracked selection summaries, tables, and figures.
+- `src/energy_analysis/prediction.py`: validated next-day inference with the selected weather-free model.
 - `src/energy_analysis/weather.py`: optional weather validation and date-based joins.
 - `src/energy_analysis/holidays.py`: public-holiday validation, local controls, and event windows.
 - `src/energy_analysis/cli.py`: the single supported processing entry point, installed as `energy-analysis`.
@@ -65,6 +68,9 @@ Before editing:
 - Baseline modeling reserves the final 20% by ordered rows and uses twelve complete monthly expanding-window backtests in the development period.
 - Fit scalers and models on training rows only. Target-day observed weather is never a model predictor.
 - Baseline models are previous-day persistence, previous-week persistence, standardized linear regression, and standardized ridge regression with predeclared `alpha=1.0`.
+- Model selection uses pooled development MAE only; benchmarks and historical-weather candidates are not selection-eligible.
+- The nonlinear candidate is histogram gradient boosting with fixed documented settings and `early_stopping=False`.
+- Open the final holdout only after selection, then fit the unchanged winner on all eligible rows.
 
 Change an invariant only when the task explicitly requires it. Update code, tests, `docs/analysis-methods.md`, and affected notebooks in the same logical change.
 
@@ -89,6 +95,9 @@ source .venv/bin/activate
 python -m pytest -q
 python -m compileall -q src tests
 energy-analysis
+energy-train-baselines
+energy-select-model
+energy-predict-next-day
 git diff --check
 git status --short
 ```

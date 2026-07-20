@@ -102,3 +102,16 @@ not persisted in this phase.
 
 There is no 2025 target, so 2025 predictions cannot be scored and are not test
 evidence. The last verified accuracy period remains the 2024 holdout.
+
+## Controlled Model Selection
+
+`energy-select-model` repeats the same twelve development windows for the
+baseline candidates and one fixed histogram gradient boosting candidate. It
+selects only among trained weather-free models using pooled development MAE.
+Persistence is a benchmark, and historical-weather candidates are reported but
+cannot be selected.
+
+After selection, only the fixed winner and previous-day benchmark are evaluated
+on the final holdout. The selected estimator is then retrained on every eligible
+row and saved with its explicit inference contract. Full settings and operating
+instructions are in [operational-forecasting.md](operational-forecasting.md).

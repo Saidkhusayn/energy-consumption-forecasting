@@ -10,6 +10,8 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - Leakage-safe calendar, holiday, lag, rolling, trend, and optional observed-weather-history features for forecasting
 - A complete-row baseline training table with an explicit predictor contract
 - Rolling-origin evaluation of persistence, linear, and ridge regression baselines
+- Development-only comparison with histogram gradient boosting and explicit model selection
+- Saved weather-free operational model and one-day-ahead prediction command
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
 - Low-, medium-, and high-use consumer segments tracked over time
@@ -28,6 +30,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |-- docs/
 |   |-- analysis-methods.md
 |   |-- modeling-methods.md
+|   |-- operational-forecasting.md
 |   `-- data-dictionary.md
 |-- notebooks/
 |   |-- 01_system_consumption_trends.ipynb
@@ -87,11 +90,9 @@ zero rows and removes stale generated weather EDA tables from the selected
 processed output directory.
 
 The generic calendar, holiday, consumption-history, and reporting-history
-feature engineering predates this addition. The weather-history fields are
-candidate predictors derived from the nonlinear EDA pattern; no experiment has
-yet shown that they improve out-of-sample forecast accuracy. Later modeling
-must compare otherwise identical chronological evaluations with and without
-these temperature features.
+feature engineering predates this addition. The weather-history fields improve
+the retrospective development comparison, but remain operationally ineligible
+until their release timing or archived forecasts are documented.
 
 With the current data, both training tables contain 1,066 dates from 2022-01-31 through 2024-12-31. The baseline has 33 predictors and the weather-augmented comparison has 40. They are ready for identical chronological train/validation splits, but no model is trained by the processing command.
 
@@ -115,6 +116,21 @@ weather rules.
 The models predict one daily value at a time. A "monthly backtest" means the
 daily prediction errors are evaluated over one complete month; it does not mean
 the model predicts one monthly total.
+
+Complete controlled model selection, save the fitted operational model, and
+create the next-day prediction:
+
+```bash
+energy-select-model
+energy-predict-next-day
+```
+
+The selection command compares the existing baselines with one fixed histogram
+gradient boosting candidate. It selects using development-month MAE only,
+audits the fixed choice on the final holdout, and retrains the winner on all
+eligible rows. Outputs are tracked under
+`reports/generated/model-selection/`. See
+[docs/operational-forecasting.md](docs/operational-forecasting.md).
 
 Run the notebooks:
 
@@ -149,6 +165,12 @@ python -m pytest
 
 # Run chronological baseline model evaluation
 energy-train-baselines
+
+# Select, audit, and fit the operational model
+energy-select-model
+
+# Predict the day after the latest completed daily record
+energy-predict-next-day
 
 # Regenerate the coworker's standalone chart exports
 python create_eda_charts.py
@@ -224,7 +246,9 @@ Holiday comparisons use the median of nearby dates on the same weekday. Low mete
 
 Raw and processed CSVs remain outside Git even though the repository is private. They contain consumer identifiers or can reveal individual usage behavior. Share one controlled copy through the team's private cloud storage and use the same file set locally.
 
-Code, documentation, notebooks, and reviewed aggregate chart images belong in Git. Before pushing, confirm no CSV is staged:
+Code, documentation, notebooks, reviewed aggregate chart images, and aggregate
+model reports belong in Git. Raw and processed CSVs must remain untracked.
+Before pushing, inspect staged paths:
 
 ```bash
 git status --short

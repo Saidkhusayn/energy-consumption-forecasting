@@ -36,3 +36,18 @@ tables/
 The Markdown summary and PNG figures are intended for review and presentation.
 The `artifacts/` directory contains the complete machine-readable evaluation,
 including prediction-level results.
+
+## Model Selection
+
+`reports/generated/model-selection/` is the complete tracked decision record:
+
+```text
+executive-summary.md
+artifacts/       # Development evidence, holdout audit, errors, manifest, model
+figures/         # Five presentation-ready charts
+tables/          # Simplified review tables
+predictions/     # Auditable next-day prediction rows
+```
+
+Rebuild it with `energy-select-model`, then create the next prediction with
+`energy-predict-next-day`.

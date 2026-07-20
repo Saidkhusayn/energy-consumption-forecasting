@@ -28,6 +28,12 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `modeling_summary_metrics.csv` | Pooled backtest and final-holdout metrics | No |
 | `modeling_period_metrics.csv` | Month and season error metrics | No |
 | `modeling_run_manifest.csv` | Prediction contract, split settings, predictor counts, and library version | No |
+| `selection_table.csv` | Development-only eligibility, ranking, and selected model | No |
+| `development_predictions.csv` | Per-date development predictions for every declared candidate | No |
+| `holdout_predictions.csv` | Final audit predictions for the selected model and previous-day benchmark | No |
+| `error_details.csv` | Selected-model development errors with calendar and holiday context | No |
+| `selected_model.joblib` | Trusted fitted weather-free estimator and inference metadata | No |
+| `next_day_prediction.csv` | One unverified prediction without an actual target value | No |
 | `consumer_profiles.csv` | Per-consumer behavior and stable consumption segment | Yes |
 | `daily_consumption_by_segment.csv` | Daily aggregate totals for the three segments | No |
 | `monthly_consumption_by_segment.csv` | Monthly segment totals, averages, and shares | No |
