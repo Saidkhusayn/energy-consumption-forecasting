@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "matplotlib>=3.10",
+    "joblib>=1.4",
     "numpy>=1.26",
     "pandas>=2.2",
     "scikit-learn>=1.6,<2",
@@ -18,6 +19,8 @@ dependencies = [
 [project.scripts]
 energy-analysis = "energy_analysis.cli:main"
 energy-train-baselines = "energy_analysis.modeling_cli:main"
+energy-select-model = "energy_analysis.model_selection_cli:main"
+energy-predict-next-day = "energy_analysis.prediction_cli:main"
 
 [project.optional-dependencies]
 dev = [

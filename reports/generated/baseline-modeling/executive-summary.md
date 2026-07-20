@@ -13,15 +13,15 @@ The models predict **one daily system-consumption value for the next day**. The 
 | Model | MAE | WAPE |
 | --- | --- | --- |
 | Previous day | 4.151 million | 4.04% |
-| Ridge - baseline | 3.698 million | 3.60% |
-| Linear - historical weather | 3.116 million | 3.04% |
+| Ridge - baseline | 3.700 million | 3.60% |
+| Linear - historical weather | 3.115 million | 3.04% |
 
 ## Main Findings
 
-- The best weather-free holdout result was **Ridge - baseline**, with MAE of **3.698 million raw units** and WAPE of **3.60%**.
+- The best weather-free holdout result was **Ridge - baseline**, with MAE of **3.700 million raw units** and WAPE of **3.60%**.
 - Its MAE was 10.9% lower than the previous-day benchmark.
 
-- The lowest historical-weather holdout MAE was **3.116 million raw units**, 15.7% below the best weather-free result.
+- The lowest historical-weather holdout MAE was **3.115 million raw units**, 15.8% below the best weather-free result.
 - This weather result is retrospective research. It is not yet an operational forecast because the source release timing and archived target-date forecasts are not documented.
 
 ## How to Read the Charts

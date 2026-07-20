@@ -81,7 +81,7 @@ def _validate_dates(dates: pd.Series) -> pd.Series:
     return parsed
 
 
-def _prepare_training_table(
+def prepare_training_table(
     frame: pd.DataFrame,
     predictor_columns: tuple[str, ...],
     table_name: str,
@@ -193,7 +193,7 @@ def _wape_percent(actual: np.ndarray, predicted: np.ndarray) -> float:
     return float(np.abs(predicted - actual).sum() / denominator * 100)
 
 
-def _metric_values(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
+def metric_values(actual: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
     return {
         "mae_raw_unit": float(mean_absolute_error(actual, predicted)),
         "rmse_raw_unit": float(np.sqrt(mean_squared_error(actual, predicted))),
@@ -249,7 +249,7 @@ def _period_metric_table(predictions: pd.DataFrame) -> pd.DataFrame:
                     "period_type": period_type,
                     "period": period,
                     "prediction_rows": len(group),
-                    **_metric_values(actual, predicted),
+                    **metric_values(actual, predicted),
                 }
             )
     return pd.DataFrame(rows)
@@ -340,12 +340,12 @@ def evaluate_baseline_models(
     config: ModelingConfig = ModelingConfig(),
 ) -> ModelingArtifacts:
     """Evaluate persistence, linear, and ridge baselines without future leakage."""
-    baseline_data = _prepare_training_table(
+    baseline_data = prepare_training_table(
         baseline, BASELINE_PREDICTOR_COLUMNS, "baseline training dataset"
     )
     weather_data = None
     if weather_augmented is not None and not weather_augmented.empty:
-        weather_data = _prepare_training_table(
+        weather_data = prepare_training_table(
             weather_augmented,
             WEATHER_AUGMENTED_PREDICTOR_COLUMNS,
             "weather-augmented training dataset",
@@ -430,7 +430,7 @@ def evaluate_baseline_models(
                     "train_end": baseline_train[DATE_COLUMN].iloc[-1],
                     "test_start": baseline_test[DATE_COLUMN].iloc[0],
                     "test_end": baseline_test[DATE_COLUMN].iloc[-1],
-                    **_metric_values(actual, predicted),
+                    **metric_values(actual, predicted),
                 }
             )
 
@@ -449,7 +449,7 @@ def evaluate_baseline_models(
                 "feature_set": feature_set,
                 "windows": group["window"].nunique(),
                 "prediction_rows": len(group),
-                **_metric_values(actual, predicted),
+                **metric_values(actual, predicted),
             }
         )
 
