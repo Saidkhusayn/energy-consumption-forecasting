@@ -12,10 +12,12 @@ dependencies = [
     "matplotlib>=3.10",
     "numpy>=1.26",
     "pandas>=2.2",
+    "scikit-learn>=1.6,<2",
 ]
 
 [project.scripts]
 energy-analysis = "energy_analysis.cli:main"
+energy-train-baselines = "energy_analysis.modeling_cli:main"
 
 [project.optional-dependencies]
 dev = [
