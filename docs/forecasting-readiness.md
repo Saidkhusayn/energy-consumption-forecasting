@@ -59,3 +59,11 @@ training-only preprocessing, and identical dates for weather-free and weather
 comparisons. See [modeling-methods.md](modeling-methods.md) for the complete
 contract. `energy-analysis` still performs preparation only and never trains a
 model implicitly.
+
+## Next-Day Inference
+
+`build_next_day_baseline_features` creates the weather-free predictor row for
+the day immediately after the latest completed daily record. It requires at
+least 30 complete history days and a complete statutory-holiday reference for
+the target year. A parity test verifies that this inference path produces the
+same values as the historical feature-building path for the same date.

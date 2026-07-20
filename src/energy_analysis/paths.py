@@ -9,7 +9,7 @@ RAW_DATA_DIR = DATA_DIR / "raw"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
 REFERENCE_DATA_DIR = DATA_DIR / "reference"
 PUBLIC_HOLIDAYS_FILE = (
-    REFERENCE_DATA_DIR / "uzbekistan_public_holidays_2022_2024.csv"
+    REFERENCE_DATA_DIR / "uzbekistan_public_holidays_2022_2025.csv"
 )
 FIGURES_DIR = PROJECT_ROOT / "notebooks" / "figures"
 REPORTS_DIR = PROJECT_ROOT / "reports"

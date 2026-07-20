@@ -53,6 +53,7 @@ Before editing:
 - Weather comparisons append only `PAST_WEATHER_FEATURE_COLUMNS` through the explicit `WEATHER_AUGMENTED_PREDICTOR_COLUMNS` contract and must use the same eligible dates and chronological split as the baseline.
 - Forecasting calendar features use annual Fourier terms and weekday indicators with Monday as the reference.
 - Holiday and adjacent-day flags are known-in-advance predictors loaded from the committed reference table.
+- Next-day inference must use `build_next_day_baseline_features` and require complete holiday coverage for the target year.
 - Current-inclusive EDA trends, centered anomalies, and full-period segments are not same-day predictors.
 - Primary temperature comparisons exclude warm-up and low-coverage days and treat the response as nonlinear.
 - Temperature-extreme intensity is heating degrees below 18 C plus cooling degrees above 22 C; these are exploratory defaults, not optimized thresholds.

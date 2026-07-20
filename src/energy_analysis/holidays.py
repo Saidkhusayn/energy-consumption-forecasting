@@ -18,6 +18,17 @@ HOLIDAY_COLUMNS = {
     "source_url",
 }
 HOLIDAY_TYPES = {"fixed_date", "religious_variable_date"}
+STATUTORY_HOLIDAY_KEYS = {
+    "new_year",
+    "international_womens_day",
+    "navruz",
+    "eid_al_fitr",
+    "memory_and_honor_day",
+    "eid_al_adha",
+    "independence_day",
+    "teachers_and_mentors_day",
+    "constitution_day",
+}
 DEFAULT_EVENT_WINDOW_DAYS = 3
 DEFAULT_CONTROL_WEEKS = 4
 MIN_CONTROL_DAYS = 4
@@ -64,6 +75,28 @@ def prepare_public_holidays(holidays: pd.DataFrame) -> pd.DataFrame:
 def load_public_holidays(path: Path = PUBLIC_HOLIDAYS_FILE) -> pd.DataFrame:
     """Load and validate the committed public-holiday reference table."""
     return prepare_public_holidays(pd.read_csv(path))
+
+
+def require_complete_holiday_year(
+    holidays: pd.DataFrame,
+    year: int,
+) -> pd.DataFrame:
+    """Validate that every statutory holiday is available for a forecast year."""
+    prepared = prepare_public_holidays(holidays)
+    year_rows = prepared.loc[prepared["date"].dt.year.eq(year)]
+    observed = set(year_rows["holiday_key"])
+    missing = sorted(STATUTORY_HOLIDAY_KEYS - observed)
+    unexpected = sorted(observed - STATUTORY_HOLIDAY_KEYS)
+    if missing or unexpected:
+        details = []
+        if missing:
+            details.append("missing: " + ", ".join(missing))
+        if unexpected:
+            details.append("unexpected: " + ", ".join(unexpected))
+        raise ValueError(
+            f"Holiday reference is incomplete for {year} ({'; '.join(details)})"
+        )
+    return prepared
 
 
 def _holiday_window_dates(
