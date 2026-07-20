@@ -53,3 +53,6 @@ data/*.csv
 *.log
 tmp/
 temp/
+
+# Generated reports can contain operational consumption values.
+reports/generated/

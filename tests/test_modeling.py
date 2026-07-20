@@ -16,6 +16,7 @@ from energy_analysis.modeling import (
     write_modeling_artifacts,
 )
 from energy_analysis.modeling_cli import main as modeling_main
+from energy_analysis.model_reporting import write_modeling_report
 
 
 def sample_training_tables(periods: int = 600) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -191,11 +192,45 @@ def test_writer_uses_expected_local_output_files(tmp_path: Path) -> None:
     assert manifest.loc[0, "forecast_mode"] == "rolling_one_day_ahead"
 
 
+def test_presentation_report_contains_summary_tables_and_figures(
+    tmp_path: Path,
+) -> None:
+    baseline, weather = sample_training_tables()
+    artifacts = evaluate_baseline_models(baseline, weather, compact_config())
+
+    write_modeling_report(artifacts, tmp_path)
+
+    expected_tables = {
+        "model_comparison.csv",
+        "monthly_performance.csv",
+        "seasonal_performance.csv",
+    }
+    expected_figures = {
+        "01_holdout_wape_comparison.png",
+        "02_monthly_mae.png",
+        "03_seasonal_mae.png",
+        "04_holdout_actual_vs_predicted.png",
+    }
+    assert (tmp_path / "executive-summary.md").is_file()
+    actual_tables = {path.name for path in (tmp_path / "tables").glob("*.csv")}
+    actual_figures = {path.name for path in (tmp_path / "figures").glob("*.png")}
+    assert actual_tables == expected_tables
+    assert actual_figures == expected_figures
+    assert all(
+        path.stat().st_size > 1_000
+        for path in (tmp_path / "figures").glob("*.png")
+    )
+    summary_text = (tmp_path / "executive-summary.md").read_text(encoding="utf-8")
+    assert "one daily system-consumption value" in summary_text
+    assert "monthly windows are evaluation periods" in summary_text
+
+
 def test_cli_reads_training_tables_without_modifying_them(
     tmp_path: Path, monkeypatch
 ) -> None:
     input_dir = tmp_path / "input"
     output_dir = tmp_path / "output"
+    report_dir = tmp_path / "report"
     input_dir.mkdir()
     baseline, weather = sample_training_tables()
     baseline_path = input_dir / "baseline_training_dataset.csv"
@@ -213,6 +248,8 @@ def test_cli_reads_training_tables_without_modifying_them(
             str(input_dir),
             "--output-dir",
             str(output_dir),
+            "--report-dir",
+            str(report_dir),
             "--seasonal-backtests",
             "3",
             "--minimum-training-days",
@@ -223,5 +260,6 @@ def test_cli_reads_training_tables_without_modifying_them(
     modeling_main()
 
     assert (output_dir / "modeling_summary_metrics.csv").is_file()
+    assert (report_dir / "executive-summary.md").is_file()
     assert baseline_path.read_bytes() == original_baseline
     assert weather_path.read_bytes() == original_weather
