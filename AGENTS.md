@@ -30,6 +30,7 @@ Before editing:
 
 - Never commit CSVs from `data/raw/` or `data/processed/`.
 - Treat consumer IDs, readings, balances, payments, profiles, and anomaly records as sensitive even in a private repository.
+- Aggregate model reports under `reports/generated/` are intentionally tracked; never place consumer-level predictions or identifiers there.
 - Keep raw files unchanged. Normalize headers and types in `io.py`.
 - Preserve `date` as the daily join key and validate join cardinality explicitly.
 - Do not invent meter units, weather locations, tariff meanings, or business explanations.
@@ -75,7 +76,7 @@ Change an invariant only when the task explicitly requires it. Update code, test
 5. Run `energy-analysis` when source contracts or processed features change.
 6. Execute changed notebooks from top to bottom and visually inspect every new or changed figure.
 7. Update the README, data dictionary, or methods document only where behavior changed.
-8. Visually inspect every changed report figure and keep generated reports ignored.
+8. Visually inspect every changed report figure before committing generated reports.
 9. Commit each verified logical unit using Conventional Commits. Do not push unless asked.
 
 ## Verification

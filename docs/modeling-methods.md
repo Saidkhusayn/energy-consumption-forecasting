@@ -93,7 +93,7 @@ times.
 - Mean error measures directional bias.
 - R-squared is diagnostic and may be negative for weak models.
 
-`energy-train-baselines` writes one ignored local run directory under
+`energy-train-baselines` writes one versioned run directory under
 `reports/generated/baseline-modeling/`. Its `artifacts/` subdirectory contains
 exact windows, predictions, fold metrics, pooled summary metrics, month/season
 metrics, and the run manifest. The same run directory contains a plain-language

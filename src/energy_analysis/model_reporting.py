@@ -311,9 +311,9 @@ def _executive_summary(artifacts: ModelingArtifacts) -> str:
 
 The models predict **one daily system-consumption value for the next day**. The monthly windows are evaluation periods, not monthly consumption predictions. Each backtest month contains one prediction for every day in that month.
 
-Data range: {pd.Timestamp(manifest['data_start']).date()} to {pd.Timestamp(manifest['data_end']).date()}  
-Final holdout begins: {pd.Timestamp(manifest['final_holdout_start']).date()}  
-Target unit: unconfirmed raw meter unit
+- Data range: {pd.Timestamp(manifest['data_start']).date()} to {pd.Timestamp(manifest['data_end']).date()}
+- Final holdout begins: {pd.Timestamp(manifest['final_holdout_start']).date()}
+- Target unit: unconfirmed raw meter unit
 
 ## Final Holdout Results
 

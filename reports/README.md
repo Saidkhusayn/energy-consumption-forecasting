@@ -1,7 +1,9 @@
 # Local Reports
 
-Generated modeling reports are written under `reports/generated/` and are
-ignored by Git because they contain operational consumption values.
+Generated modeling reports are written under `reports/generated/` and tracked
+by Git so the team can review the same model results and presentation figures.
+Only aggregate system-level artifacts belong here; never add consumer-level
+predictions or identifiers.
 
 Run the baseline evaluation to rebuild the current report:
 
