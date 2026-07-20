@@ -269,24 +269,27 @@ def build_holiday_artifacts(
     if daily["date"].duplicated().any():
         raise ValueError("Daily consumption data contains duplicate dates")
 
-    daily_dates = set(daily["date"])
-    missing_dates = sorted(set(prepared_holidays["date"]) - daily_dates)
-    if missing_dates:
-        examples = ", ".join(date.date().isoformat() for date in missing_dates[:3])
-        raise ValueError(f"Holiday dates fall outside daily consumption data: {examples}")
+    observed_holidays = prepared_holidays.loc[
+        prepared_holidays["date"].between(
+            daily["date"].min(),
+            daily["date"].max(),
+        )
+    ].copy()
+    if observed_holidays.empty:
+        raise ValueError("No holiday dates overlap the daily consumption data")
 
     daily_holidays = daily.merge(
-        prepared_holidays, on="date", how="left", validate="one_to_one"
+        observed_holidays, on="date", how="left", validate="one_to_one"
     )
     daily_holidays["is_public_holiday"] = daily_holidays["holiday_key"].notna()
     daily_by_date = daily_holidays.set_index("date")
     excluded_control_dates = _holiday_window_dates(
-        prepared_holidays["date"], event_window_days
+        observed_holidays["date"], event_window_days
     )
 
     event_rows = []
     window_rows = []
-    for _, holiday in prepared_holidays.iterrows():
+    for _, holiday in observed_holidays.iterrows():
         holiday_date = holiday["date"]
         holiday_target = daily_by_date.loc[holiday_date]
         holiday_baseline = _same_weekday_baseline(
