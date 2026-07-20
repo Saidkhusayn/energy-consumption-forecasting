@@ -9,12 +9,6 @@ daily_consumption_features.csv
 daily_forecasting_features.csv
 baseline_training_dataset.csv
 weather_augmented_training_dataset.csv
-modeling_evaluation_windows.csv
-modeling_predictions.csv
-modeling_fold_metrics.csv
-modeling_summary_metrics.csv
-modeling_period_metrics.csv
-modeling_run_manifest.csv
 consumer_profiles.csv
 daily_consumption_by_segment.csv
 monthly_consumption_by_segment.csv
@@ -31,3 +25,6 @@ generated weather tables while retaining the forecasting table's empty optional
 weather-history columns.
 
 Additional files contain system summaries and data-quality review records. See `docs/data-dictionary.md` for their columns and privacy level.
+
+Complete model-evaluation artifacts and presentation outputs are generated
+separately under `reports/generated/baseline-modeling/`.

@@ -56,6 +56,10 @@ The model is not refitted within a validation month. Lagged target values from
 earlier days in that month are valid only under the rolling one-day-ahead
 contract: those prior days have completed before the next forecast is issued.
 
+The month is an evaluation container, not the forecast frequency. Every test
+date receives its own daily prediction. Monthly and seasonal results aggregate
+those daily errors to show when model performance changes.
+
 ## Models
 
 - Previous-day persistence: `consumption_lag_1`.
@@ -89,9 +93,12 @@ times.
 - Mean error measures directional bias.
 - R-squared is diagnostic and may be negative for weak models.
 
-`energy-train-baselines` writes ignored CSV outputs for exact windows,
-predictions, fold metrics, pooled summary metrics, month/season metrics, and the
-run manifest. Fitted estimators are not persisted in this phase.
+`energy-train-baselines` writes one ignored local run directory under
+`reports/generated/baseline-modeling/`. Its `artifacts/` subdirectory contains
+exact windows, predictions, fold metrics, pooled summary metrics, month/season
+metrics, and the run manifest. The same run directory contains a plain-language
+Markdown summary, simplified tables, and four PNG figures. Fitted estimators are
+not persisted in this phase.
 
 There is no 2025 target, so 2025 predictions cannot be scored and are not test
 evidence. The last verified accuracy period remains the 2024 holdout.

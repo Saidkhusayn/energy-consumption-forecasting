@@ -36,6 +36,8 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   |-- 04_temperature_effects.ipynb
 |   |-- 05_holiday_effects.ipynb
 |   `-- figures/             # Reviewed chart exports
+|-- reports/
+|   `-- generated/           # Local model summaries and charts; ignored by Git
 |-- src/energy_analysis/     # Loading, preparation, features, and CLI
 |-- tests/                   # Fast tests using synthetic data
 |-- AGENTS.md                # Repository rules for AI coding agents
@@ -103,9 +105,15 @@ energy-train-baselines
 This uses twelve monthly expanding-window backtests inside the first 80% of the
 timeline and a final chronological 20% holdout. It evaluates previous-day,
 previous-week, linear regression, and ridge regression baselines. Modeling
-outputs are generated under `data/processed/` and remain ignored by Git. See
+artifacts, a plain-language summary, simplified tables, and presentation-ready
+charts are written to `reports/generated/baseline-modeling/`, which is ignored
+by Git because it contains operational consumption values. See
 [docs/modeling-methods.md](docs/modeling-methods.md) for the exact leakage and
 weather rules.
+
+The models predict one daily value at a time. A "monthly backtest" means the
+daily prediction errors are evaluated over one complete month; it does not mean
+the model predicts one monthly total.
 
 Run the notebooks:
 
@@ -159,6 +167,7 @@ Some hidden folders are created by Git, Python, Jupyter, or the editor and are n
 | `.vscode/` | Yes | Shared interpreter and notebook settings |
 | `.jupyter/`, `.local/`, `.matplotlib/` | Optional | Regenerated Jupyter and plotting caches |
 | `.pytest_cache/`, `__pycache__/`, `*.egg-info/` | Optional | Regenerated test, Python, and package build caches |
+| `reports/generated/` | Optional | Rebuilt local model summaries, tables, and charts |
 
 Deleting an optional cache is safe. It may reappear the next time the related tool runs.
 

@@ -18,6 +18,7 @@ Before editing:
 - `src/energy_analysis/features.py`: calendar, anomaly, and stable consumer-segment features.
 - `src/energy_analysis/forecasting.py`: past-only features, explicit baseline predictors, and training-table preparation.
 - `src/energy_analysis/modeling.py`: chronological backtests, baseline regressors, metrics, and evaluation artifacts.
+- `src/energy_analysis/model_reporting.py`: local presentation summaries, tables, and figures from model artifacts.
 - `src/energy_analysis/modeling_cli.py`: the supported model-evaluation entry point, installed as `energy-train-baselines`.
 - `src/energy_analysis/weather.py`: optional weather validation and date-based joins.
 - `src/energy_analysis/holidays.py`: public-holiday validation, local controls, and event windows.
@@ -74,7 +75,8 @@ Change an invariant only when the task explicitly requires it. Update code, test
 5. Run `energy-analysis` when source contracts or processed features change.
 6. Execute changed notebooks from top to bottom and visually inspect every new or changed figure.
 7. Update the README, data dictionary, or methods document only where behavior changed.
-8. Commit each verified logical unit using Conventional Commits. Do not push unless asked.
+8. Visually inspect every changed report figure and keep generated reports ignored.
+9. Commit each verified logical unit using Conventional Commits. Do not push unless asked.
 
 ## Verification
 
