@@ -6,6 +6,7 @@ Follow the root README quick start, place the approved source files in `data/raw
 
 ```bash
 energy-analysis
+energy-train-baselines
 python -m pytest
 ```
 

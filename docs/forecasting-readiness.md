@@ -51,6 +51,11 @@ comparison.
 
 Lagged observed weather is included only as a retrospective, past-dated forecasting experiment. Its station/location and original source remain unconfirmed, and observed target-date weather is not a valid forecast-time input. Even the prior-day fields assume that the observation was finalized before the forecast issue cutoff; the current export has no observation-release timestamp with which to verify that operational assumption. Production same-day or future weather features require archived forecasts with explicit issue and valid times. Consumer segments require training-period-only recalculation before predictive use.
 
-## Next Modeling Step
+## Modeling Handoff
 
-When model training begins, use an earlier period for training and a later period for validation, keep the final period untouched for testing, fit preprocessing only on the training period, and compare against a simple persistence forecast such as the previous day or previous week. Evaluate the baseline and weather-augmented tables on the exact same dates, splits, model family, preprocessing, and metrics. No model is trained by the current pipeline.
+The baseline evaluation is implemented by `energy-train-baselines`. It uses
+twelve monthly expanding-window backtests, a final ordered 20% holdout,
+training-only preprocessing, and identical dates for weather-free and weather
+comparisons. See [modeling-methods.md](modeling-methods.md) for the complete
+contract. `energy-analysis` still performs preparation only and never trains a
+model implicitly.

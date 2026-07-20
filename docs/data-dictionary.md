@@ -22,6 +22,12 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `daily_forecasting_features.csv` | Past-only forecasting features, optional weather history, target, and quality context | No |
 | `baseline_training_dataset.csv` | Complete target and predictor rows for a first regression baseline | No |
 | `weather_augmented_training_dataset.csv` | Baseline rows plus seven complete past-weather predictors for a controlled comparison | No |
+| `modeling_evaluation_windows.csv` | Exact chronological training and evaluation date boundaries | No |
+| `modeling_predictions.csv` | Per-date actuals, predictions, and errors by window and model | No |
+| `modeling_fold_metrics.csv` | Metrics for every model and monthly/holdout window | No |
+| `modeling_summary_metrics.csv` | Pooled backtest and final-holdout metrics | No |
+| `modeling_period_metrics.csv` | Month and season error metrics | No |
+| `modeling_run_manifest.csv` | Prediction contract, split settings, predictor counts, and library version | No |
 | `consumer_profiles.csv` | Per-consumer behavior and stable consumption segment | Yes |
 | `daily_consumption_by_segment.csv` | Daily aggregate totals for the three segments | No |
 | `monthly_consumption_by_segment.csv` | Monthly segment totals, averages, and shares | No |

@@ -9,6 +9,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - Daily consumption with 7-day and 30-day rolling averages
 - Leakage-safe calendar, holiday, lag, rolling, trend, and optional observed-weather-history features for forecasting
 - A complete-row baseline training table with an explicit predictor contract
+- Rolling-origin evaluation of persistence, linear, and ridge regression baselines
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
 - Low-, medium-, and high-use consumer segments tracked over time
@@ -26,6 +27,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   `-- reference/           # Reviewed public reference tables; tracked in Git
 |-- docs/
 |   |-- analysis-methods.md
+|   |-- modeling-methods.md
 |   `-- data-dictionary.md
 |-- notebooks/
 |   |-- 01_system_consumption_trends.ipynb
@@ -91,6 +93,20 @@ these temperature features.
 
 With the current data, both training tables contain 1,066 dates from 2022-01-31 through 2024-12-31. The baseline has 33 predictors and the weather-augmented comparison has 40. They are ready for identical chronological train/validation splits, but no model is trained by the processing command.
 
+Train and evaluate the declared baseline models after rebuilding the processed
+tables:
+
+```bash
+energy-train-baselines
+```
+
+This uses twelve monthly expanding-window backtests inside the first 80% of the
+timeline and a final chronological 20% holdout. It evaluates previous-day,
+previous-week, linear regression, and ridge regression baselines. Modeling
+outputs are generated under `data/processed/` and remain ignored by Git. See
+[docs/modeling-methods.md](docs/modeling-methods.md) for the exact leakage and
+weather rules.
+
 Run the notebooks:
 
 ```bash
@@ -121,6 +137,9 @@ energy-analysis --raw-dir /path/to/raw --output-dir /path/to/processed
 
 # Run the test suite
 python -m pytest
+
+# Run chronological baseline model evaluation
+energy-train-baselines
 
 # Regenerate the coworker's standalone chart exports
 python create_eda_charts.py
@@ -154,6 +173,12 @@ The EDA and forecasting tables serve different purposes. In `daily_consumption_f
 `daily_forecasting_features.csv` keeps `total_consumption_raw_unit` as the target and derives calendar encodings, holiday flags, target lags, 7-day and 30-day rolling statistics, change features, and reporting-history features. Historical target and reporting features start from `shift(1)`, so the current day's target is never used as its own predictor. Current-day reporting, interval, and quality fields remain available for filtering and diagnostics but are excluded from the baseline training dataset. Feature-availability flags identify complete rows without dropping earlier history from the full feature table.
 
 The forecasting target is a continuous consumption value, so the appropriate first model is linear regression or a regularized linear regressor, not logistic regression. Logistic regression is for categorical outcomes. See [docs/forecasting-readiness.md](docs/forecasting-readiness.md) for the feature groups and training handoff.
+
+Baseline evaluation never randomly splits or shuffles the daily series. It uses
+monthly rolling-origin backtests across all seasons, followed by a June-December
+2024 holdout. Target-day observed weather is excluded; the weather comparison
+uses lagged observations only and remains retrospective until source and release
+timing are confirmed.
 
 The retrospective weather EDA uses exploratory heating and cooling bases of 18 C
 and 22 C. Its combined nonlinear feature is:

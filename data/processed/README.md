@@ -9,6 +9,12 @@ daily_consumption_features.csv
 daily_forecasting_features.csv
 baseline_training_dataset.csv
 weather_augmented_training_dataset.csv
+modeling_evaluation_windows.csv
+modeling_predictions.csv
+modeling_fold_metrics.csv
+modeling_summary_metrics.csv
+modeling_period_metrics.csv
+modeling_run_manifest.csv
 consumer_profiles.csv
 daily_consumption_by_segment.csv
 monthly_consumption_by_segment.csv
