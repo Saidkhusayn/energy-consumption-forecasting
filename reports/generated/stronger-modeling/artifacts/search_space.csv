@@ -1,0 +1,9 @@
+config_id,loss,n_estimators,learning_rate,max_depth,min_samples_leaf,subsample,alpha,max_features,random_state
+GBR-01,squared_error,150,0.03,2,10,1.0,0.9,,42
+GBR-02,squared_error,250,0.03,2,20,0.8,0.9,,42
+GBR-03,squared_error,150,0.05,2,20,1.0,0.9,,42
+GBR-04,squared_error,250,0.05,3,20,0.8,0.9,,42
+GBR-05,huber,150,0.03,2,10,1.0,0.9,,42
+GBR-06,huber,250,0.03,2,20,0.8,0.9,,42
+GBR-07,huber,150,0.05,2,20,1.0,0.9,,42
+GBR-08,huber,250,0.05,3,20,0.8,0.9,,42

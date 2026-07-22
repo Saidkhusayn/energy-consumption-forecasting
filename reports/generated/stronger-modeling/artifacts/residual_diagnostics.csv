@@ -1,0 +1,2 @@
+model,residual_correlation_lag_1,residual_correlation_lag_7,over_prediction_days,under_prediction_days
+gradient_boosting_nested,0.2511880674269095,0.15479548778499144,174,192

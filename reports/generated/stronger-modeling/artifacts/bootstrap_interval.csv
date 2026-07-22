@@ -1,0 +1,2 @@
+comparison,observed_difference_raw_unit,ci_lower_raw_unit,ci_upper_raw_unit,confidence_level,block_days,iterations,interpretation
+challenger_mae_minus_linear_mae,66781.78003024352,-243462.30143463291,411414.5905669257,0.95,7,2000,negative_favors_challenger_positive_favors_linear

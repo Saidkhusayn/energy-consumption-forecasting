@@ -1,0 +1,7 @@
+Model,MAE (million),WAPE,Mean error (million)
+Linear regression,3.312,3.47%,-0.032
+Ridge regression,3.325,3.48%,-0.030
+Nested gradient boosting,3.379,3.54%,-0.398
+Previous day,3.478,3.64%,0.002
+Fixed histogram boosting,4.139,4.33%,0.163
+Previous week,11.689,12.24%,-0.062
