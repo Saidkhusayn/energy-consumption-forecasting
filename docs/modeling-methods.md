@@ -115,3 +115,18 @@ After selection, only the fixed winner and previous-day benchmark are evaluated
 on the final holdout. The selected estimator is then retrained on every eligible
 row and saved with its explicit inference contract. Full settings and operating
 instructions are in [operational-forecasting.md](operational-forecasting.md).
+
+## Stronger Model Phase
+
+`energy-train-stronger` adds one `GradientBoostingRegressor` family without
+changing the chronological partition or predictor contract. Eight fixed
+configurations are tuned using three inner monthly windows inside each of the
+twelve outer development folds. Outer predictions therefore measure the full
+tuning procedure rather than a configuration chosen on the same month.
+
+Promotion requires every predeclared development rule to pass. The historical
+June-December 2024 holdout is labeled as a reused audit because it was already
+opened during baseline work. It may veto a serious regression but cannot be
+used to add or retune configurations. Full settings, thresholds, current
+results, and limitations are in
+[stronger-modeling.md](stronger-modeling.md).

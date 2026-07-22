@@ -50,4 +50,20 @@ predictions/     # Auditable next-day prediction rows
 ```
 
 Rebuild it with `energy-select-model`, then create the next prediction with
-`energy-predict-next-day`.
+`energy-train-stronger` and `energy-predict-next-day`.
+
+## Stronger Model Evaluation
+
+`reports/generated/stronger-modeling/` is the latest operational decision:
+
+```text
+executive-summary.md
+artifacts/       # Nested tuning, comparisons, diagnostics, models, manifest
+figures/         # Six reviewed presentation figures
+tables/          # Simplified comparison and decision tables
+predictions/     # Auditable next-day prediction rows
+```
+
+Rebuild it with `energy-train-stronger`. The directory preserves both the
+locked challenger and the final selected model. When the challenger fails any
+acceptance rule, the selected artifact is the retrained linear fallback.

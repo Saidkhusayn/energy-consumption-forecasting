@@ -11,6 +11,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - A complete-row baseline training table with an explicit predictor contract
 - Rolling-origin evaluation of persistence, linear, and ridge regression baselines
 - Development-only comparison with histogram gradient boosting and explicit model selection
+- Nested chronological tuning of a small-data gradient-boosting challenger with strict linear fallback
 - Saved weather-free operational model and one-day-ahead prediction command
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
@@ -30,6 +31,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |-- docs/
 |   |-- analysis-methods.md
 |   |-- modeling-methods.md
+|   |-- stronger-modeling.md
 |   |-- operational-forecasting.md
 |   `-- data-dictionary.md
 |-- notebooks/
@@ -122,6 +124,7 @@ create the next-day prediction:
 
 ```bash
 energy-select-model
+energy-train-stronger
 energy-predict-next-day
 ```
 
@@ -131,6 +134,16 @@ audits the fixed choice on the final holdout, and retrains the winner on all
 eligible rows. Outputs are tracked under
 `reports/generated/model-selection/`. See
 [docs/operational-forecasting.md](docs/operational-forecasting.md).
+
+`energy-train-stronger` then tests one additional small-data gradient-boosting
+family using nested chronological tuning inside the same development period.
+The exact eight configurations and acceptance rules are fixed in code. The
+challenger is compared with linear, ridge, histogram boosting, and persistence
+on identical outer months. Current results keep linear regression because the
+challenger was 2.02% worse on pooled development MAE and won only 5 of 12
+months. Full evidence is tracked under
+`reports/generated/stronger-modeling/`; see
+[docs/stronger-modeling.md](docs/stronger-modeling.md).
 
 Run the notebooks:
 
@@ -168,6 +181,9 @@ energy-train-baselines
 
 # Select, audit, and fit the operational model
 energy-select-model
+
+# Run nested stronger-model evaluation and preserve the accepted fallback
+energy-train-stronger
 
 # Predict the day after the latest completed daily record
 energy-predict-next-day

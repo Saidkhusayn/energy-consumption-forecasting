@@ -13,6 +13,12 @@ and how to reproduce the complete selection evidence.
   holdout.
 - Final fit: all 1,066 eligible rows through 2024-12-31.
 
+The later nested stronger-model phase tested eight fixed
+`GradientBoostingRegressor` configurations. Its locked challenger was 2.02%
+worse than linear regression on pooled development MAE, won 5 of 12 months, and
+failed four promotion rules. Linear regression therefore remains the current
+operational model. See [stronger-modeling.md](stronger-modeling.md).
+
 Histogram gradient boosting was the single predeclared nonlinear candidate. It
 used `learning_rate=0.05`, `max_iter=200`, `max_leaf_nodes=15`,
 `min_samples_leaf=20`, `l2_regularization=1.0`, `random_state=42`, and disabled
@@ -48,6 +54,7 @@ Run these from the repository root after activating `.venv`:
 energy-analysis
 energy-train-baselines
 energy-select-model
+energy-train-stronger
 energy-predict-next-day
 ```
 
@@ -56,14 +63,19 @@ energy-predict-next-day
 - `energy-select-model` compares fixed candidates, selects on development data,
   audits the selected model, retrains it on all eligible rows, and writes the
   fitted artifact.
+- `energy-train-stronger` runs nested tuning for the locked stronger family and
+  writes either the accepted challenger or the linear fallback as the current
+  selected artifact.
 - `energy-predict-next-day` loads that artifact and writes one auditable
   prediction row.
 
-The complete selection run is under `reports/generated/model-selection/`.
+The baseline selection run is under `reports/generated/model-selection/`; the
+current final decision is under `reports/generated/stronger-modeling/`.
 
 ## Saved Model
 
-`artifacts/model/selected_model.joblib` contains the fitted estimator and its
+`reports/generated/stronger-modeling/artifacts/model/selected_model.joblib`
+contains the fitted estimator and its
 contract metadata: artifact version, model and feature set, ordered predictors,
 target, horizon, history origin, training cutoff, weather requirement, and
 scikit-learn version.
@@ -79,9 +91,9 @@ untrusted source.
 
 ## Monitoring and Retraining
 
-The final 2024 holdout is an audit, not a tuning dataset. Do not repeatedly
-change model settings based on it. When new verified actual consumption becomes
-available:
+The final 2024 holdout has already been opened and is now a reused audit, not a
+fresh unseen test. Do not repeatedly change model settings based on it. When new
+verified actual consumption becomes available:
 
 1. Append and validate the new source data through the normal pipeline.
 2. Score previously issued predictions before retraining.

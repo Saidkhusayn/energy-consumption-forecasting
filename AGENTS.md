@@ -22,6 +22,9 @@ Before editing:
 - `src/energy_analysis/modeling_cli.py`: the supported model-evaluation entry point, installed as `energy-train-baselines`.
 - `src/energy_analysis/model_selection.py`: development-only candidate comparison, selection, holdout audit, and fitted artifact.
 - `src/energy_analysis/model_selection_reporting.py`: tracked selection summaries, tables, and figures.
+- `src/energy_analysis/stronger_modeling.py`: nested gradient-boosting tuning, acceptance, reused-holdout audit, and fallback fitting.
+- `src/energy_analysis/stronger_model_diagnostics.py`: stronger-model acceptance, uncertainty, contextual diagnostics, and artifact metadata.
+- `src/energy_analysis/stronger_model_reporting.py`: tracked stronger-model summaries, tables, and figures.
 - `src/energy_analysis/prediction.py`: validated next-day inference with the selected weather-free model.
 - `src/energy_analysis/weather.py`: optional weather validation and date-based joins.
 - `src/energy_analysis/holidays.py`: public-holiday validation, local controls, and event windows.
@@ -71,6 +74,10 @@ Before editing:
 - Model selection uses pooled development MAE only; benchmarks and historical-weather candidates are not selection-eligible.
 - The nonlinear candidate is histogram gradient boosting with fixed documented settings and `early_stopping=False`.
 - Open the final holdout only after selection, then fit the unchanged winner on all eligible rows.
+- Stronger-model tuning uses the locked eight `GradientBoostingRegressor` configurations and three inner complete months inside every outer development fold.
+- Stronger-model promotion requires every rule in `docs/stronger-modeling.md`; never expand the search after seeing results.
+- June-December 2024 is a reused audit for models introduced after baseline selection, not a fresh unseen test.
+- `energy-predict-next-day` uses the stronger-model phase's selected artifact, which remains linear when promotion fails.
 
 Change an invariant only when the task explicitly requires it. Update code, tests, `docs/analysis-methods.md`, and affected notebooks in the same logical change.
 
@@ -97,6 +104,7 @@ python -m compileall -q src tests
 energy-analysis
 energy-train-baselines
 energy-select-model
+energy-train-stronger
 energy-predict-next-day
 git diff --check
 git status --short

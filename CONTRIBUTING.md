@@ -8,6 +8,7 @@ Follow the root README quick start, place the approved source files in `data/raw
 energy-analysis
 energy-train-baselines
 energy-select-model
+energy-train-stronger
 energy-predict-next-day
 python -m pytest
 ```
@@ -22,6 +23,8 @@ python -m pytest
 - Execute changed notebooks from top to bottom and check their saved figures before requesting review.
 - Regenerate and visually inspect tracked model reports when model behavior changes.
 - Never select or tune a candidate using the final holdout.
+- Never expand the locked stronger-model search after seeing its results.
+- Treat June-December 2024 as a reused audit in any model added after the baseline phase.
 
 ## Commits
 

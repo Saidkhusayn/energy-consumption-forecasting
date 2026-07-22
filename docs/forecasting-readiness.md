@@ -60,8 +60,10 @@ contract. `energy-analysis` still performs preparation only and never trains a
 model implicitly.
 
 Controlled selection and final fitting are implemented by
-`energy-select-model`. The selected weather-free artifact is consumed by
-`energy-predict-next-day`.
+`energy-select-model`. Nested evaluation of the additional gradient-boosting
+family is implemented by `energy-train-stronger`. Its accepted winner or linear
+fallback becomes the artifact consumed by `energy-predict-next-day`. See
+[stronger-modeling.md](stronger-modeling.md).
 
 ## Next-Day Inference
 
