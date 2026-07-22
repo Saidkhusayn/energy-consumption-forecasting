@@ -16,6 +16,7 @@ dependencies = [
 
 [project.scripts]
 energy-analysis = "energy_analysis.cli:main"
+energy-evaluate-naive = "energy_analysis.evaluation_cli:main"
 
 [project.optional-dependencies]
 dev = [

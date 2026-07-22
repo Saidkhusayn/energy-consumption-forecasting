@@ -20,8 +20,11 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `monthly_system_consumption.csv` | Monthly totals, daily averages, and quality counts | No |
 | `daily_consumption_features.csv` | Calendar, rolling-average, anomaly, and quality features | No |
 | `daily_forecasting_features.csv` | Past-only forecasting features, optional weather history, target, and quality context | No |
-| `baseline_training_dataset.csv` | Complete target and predictor rows for a first regression baseline | No |
+| `baseline_training_dataset.csv` | Complete target and predictor rows for naive evaluation and later regression | No |
 | `weather_augmented_training_dataset.csv` | Baseline rows plus seven complete past-weather predictors for a controlled comparison | No |
+| `naive_baseline_predictions.csv` | Row-level predictions and errors for the three fixed naive rules | No |
+| `naive_baseline_metrics.csv` | Per-fold, combined-validation, and final-holdout MAE, RMSE, and MAPE | No |
+| `naive_baseline_splits.csv` | Auditable dates and row counts for development, expanding folds, and final holdout | No |
 | `consumer_profiles.csv` | Per-consumer behavior and stable consumption segment | Yes |
 | `daily_consumption_by_segment.csv` | Daily aggregate totals for the three segments | No |
 | `monthly_consumption_by_segment.csv` | Monthly segment totals, averages, and shares | No |
@@ -95,6 +98,68 @@ The rolling averages and centered anomaly fields above are intended for retrospe
 | `has_complete_past_weather_features` | Every optional lagged/rolling observed-weather field is available; false when no weather file is present |
 
 Early rows with unavailable lags or incomplete rolling windows remain in the full output with missing feature values. The optional weather-history columns are always present in the schema and are populated only when weather input is available. Missing weather dates or values do not remove daily rows, and the complete seven-day rolling feature remains missing until all seven prior calendar days are available. `baseline_training_dataset.csv` contains `date`, `total_consumption_raw_unit`, and `BASELINE_PREDICTOR_COLUMNS`. `weather_augmented_training_dataset.csv` uses the same contract plus `PAST_WEATHER_FEATURE_COLUMNS` and keeps only dates on which both groups are complete; without weather it contains headers and zero rows. Current-day reporting, interval, and quality fields are retained in the full table for diagnostics, not included in the same-day predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segments, and same-day observed weather fields are excluded.
+
+## Naive Baseline Evaluation Outputs
+
+`energy-evaluate-naive` reads the baseline training table by default and writes
+the following three generated CSVs. The columns in each file appear exactly in
+the order shown below. The rules are `previous_day`, `previous_week`, and
+`previous_7_day_mean`; all predict the one-day-ahead daily system target in raw
+meter units and use no weather fields.
+
+### `naive_baseline_predictions.csv`
+
+| Column | Meaning |
+|---|---|
+| `experiment_name` | Evaluation identifier; the default is `naive_baseline_evaluation` |
+| `evaluation_stage` | `walk_forward_validation` or `final_holdout` |
+| `fold` | Validation fold number 1 through 4; missing for final-holdout rows |
+| `date` | Target calendar date |
+| `baseline_rule` | One of the three fixed naive rule names |
+| `actual_total_consumption_raw_unit` | Observed daily system target in raw meter units |
+| `predicted_total_consumption_raw_unit` | Rule prediction in raw meter units |
+| `error_raw_unit` | Prediction minus actual; positive means overprediction and negative means underprediction |
+| `absolute_error_raw_unit` | Absolute value of `error_raw_unit` |
+| `squared_error_raw_unit_squared` | Square of `error_raw_unit` |
+| `absolute_percentage_error_percent` | `100 * absolute_error / abs(actual)`; missing when actual is zero |
+| `mape_eligible` | True when the actual is nonzero and the row is included in MAPE |
+
+Rows are ordered chronologically within evaluation stage and fold, with the
+three baseline rules in their declared order for each date.
+
+### `naive_baseline_metrics.csv`
+
+| Column | Meaning |
+|---|---|
+| `experiment_name` | Evaluation identifier |
+| `evaluation_stage` | `walk_forward_validation`, `walk_forward_overall`, or `final_holdout` |
+| `fold` | Fold number for a single validation fold; missing for combined validation and final holdout |
+| `baseline_rule` | Fixed naive rule summarized by the row |
+| `evaluation_start_date` | First target date included in the metric scope |
+| `evaluation_end_date` | Last target date included in the metric scope |
+| `rows_evaluated` | Number of predictions used by MAE and RMSE |
+| `mae_raw_unit` | Mean absolute error in raw meter units |
+| `rmse_raw_unit` | Root mean squared error in raw meter units |
+| `mape_percent` | Mean absolute percentage error over nonzero actuals; missing if none are nonzero |
+| `mape_rows_used` | Number of nonzero-actual rows used for MAPE |
+| `mape_zero_actual_rows_excluded` | Number of zero-actual rows excluded only from MAPE |
+
+### `naive_baseline_splits.csv`
+
+| Column | Meaning |
+|---|---|
+| `split_name` | `development_period`, `fold_<n>_training`, `fold_<n>_validation`, or `final_holdout` |
+| `fold` | Fold number for training and validation rows; missing for development and final holdout |
+| `role` | `development`, `training`, `validation`, or `test` |
+| `start_date` | First date in the described split |
+| `end_date` | Last date in the described split |
+| `row_count` | Number of eligible daily rows in the split |
+
+The development period contains the first `floor(N * 0.80)` eligible rows and
+the final holdout contains the remainder. Expanding validation starts with 365
+development rows and uses four consecutive, near-equal validation blocks. The
+split file records the repeated expanding training windows intentionally; its
+row counts therefore are descriptions of each fold, not disjoint totals to sum.
 
 ## Weather Fields
 

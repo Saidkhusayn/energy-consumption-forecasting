@@ -9,6 +9,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - Daily consumption with 7-day and 30-day rolling averages
 - Leakage-safe calendar, holiday, lag, rolling, trend, and optional observed-weather-history features for forecasting
 - A complete-row baseline training table with an explicit predictor contract
+- A separate chronological evaluation command for three fixed one-day-ahead naive baselines
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
 - Low-, medium-, and high-use consumer segments tracked over time
@@ -25,8 +26,11 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   |-- processed/           # Rebuilt analysis tables; ignored by Git
 |   `-- reference/           # Reviewed public reference tables; tracked in Git
 |-- docs/
+|   |-- experiments/
+|   |   `-- naive-baseline-evaluation.md
 |   |-- analysis-methods.md
-|   `-- data-dictionary.md
+|   |-- data-dictionary.md
+|   `-- forecasting-readiness.md
 |-- notebooks/
 |   |-- 01_system_consumption_trends.ipynb
 |   |-- 02_spike_drop_detection.ipynb
@@ -91,6 +95,71 @@ these temperature features.
 
 With the current data, both training tables contain 1,066 dates from 2022-01-31 through 2024-12-31. The baseline has 33 predictors and the weather-augmented comparison has 40. They are ready for identical chronological train/validation splits, but no model is trained by the processing command.
 
+## Naive Baseline Evaluation
+
+Step 1 evaluates three fixed one-day-ahead benchmark rules for the daily system
+target `total_consumption_raw_unit`:
+
+- `previous_day` predicts from `consumption_lag_1`.
+- `previous_week` predicts from `consumption_lag_7`.
+- `previous_7_day_mean` predicts from `consumption_rolling_mean_7`, the complete
+  mean for days D - 7 through D - 1.
+
+These rules use only stored past-target features. They are not trained
+machine-learning models, do not use weather, and keep the unconfirmed physical
+unit labelled as raw meter units.
+
+Run the evaluation separately after `energy-analysis` has created the baseline
+training table:
+
+```bash
+energy-evaluate-naive
+```
+
+By default, the command reads
+`data/processed/baseline_training_dataset.csv`, writes
+`naive_baseline_predictions.csv`, `naive_baseline_metrics.csv`, and
+`naive_baseline_splits.csv` under `data/processed/`, and regenerates
+`docs/experiments/naive-baseline-evaluation.md` from the same evaluated
+artifacts. Use `--input-file`, `--output-dir`, or `--experiment-report` to
+override those locations. `energy-analysis` remains the preparation command and
+does not run this evaluation automatically.
+
+Commit the evaluator implementation before the official private-data run and
+start that run from a clean working tree. The command refuses tracked or
+untracked changes and records both the full source commit and the Git-verified
+clean state in the report. Generated CSVs remain ignored; review and commit the
+populated experiment Markdown separately after the run.
+
+The chronological protocol puts the first `floor(N * 0.80)` eligible rows in
+development and reserves the remaining rows as the final holdout. Within
+development, the first 365 rows are the initial training history; the rest are
+divided into four consecutive, near-equal validation blocks, with training
+expanding before each block. Dates are never shuffled. The final holdout is not
+used to select or revise the rules and is evaluated once after walk-forward
+validation.
+
+The metrics are MAE, RMSE, and MAPE. MAE and RMSE use every evaluated row. MAPE
+excludes rows whose actual consumption is zero, and the outputs report both the
+number of rows used and the number excluded. If every actual in a metric scope
+is zero, MAPE is missing rather than infinite or artificially replaced with
+zero. MAE is the average absolute error in raw meter units, RMSE gives larger
+errors more weight before returning to raw meter units, and MAPE expresses the
+average eligible absolute error as a percentage of the actual value.
+
+This is a rolling one-day-ahead retrospective evaluation, not a fixed-origin
+forecast of the entire holdout. Its daily targets were reconstructed from later
+cumulative-reading endpoints, and source ingestion or release timestamps are
+unavailable, so the experiment cannot prove full operational point-in-time
+availability.
+
+The tracked experiment report is currently an explicit pending template; no
+private-data evaluation was run as part of this code change. Running
+`energy-evaluate-naive` locally will replace it with the actual date ranges,
+split counts, and metrics produced from the selected input artifact.
+
+## Notebooks
+
 Run the notebooks:
 
 ```bash
@@ -121,6 +190,9 @@ energy-analysis --raw-dir /path/to/raw --output-dir /path/to/processed
 
 # Run the test suite
 python -m pytest
+
+# Evaluate the fixed naive baselines after preparing processed data
+energy-evaluate-naive
 
 # Regenerate the coworker's standalone chart exports
 python create_eda_charts.py
@@ -153,7 +225,12 @@ The EDA and forecasting tables serve different purposes. In `daily_consumption_f
 
 `daily_forecasting_features.csv` keeps `total_consumption_raw_unit` as the target and derives calendar encodings, holiday flags, target lags, 7-day and 30-day rolling statistics, change features, and reporting-history features. Historical target and reporting features start from `shift(1)`, so the current day's target is never used as its own predictor. Current-day reporting, interval, and quality fields remain available for filtering and diagnostics but are excluded from the baseline training dataset. Feature-availability flags identify complete rows without dropping earlier history from the full feature table.
 
-The forecasting target is a continuous consumption value, so the appropriate first model is linear regression or a regularized linear regressor, not logistic regression. Logistic regression is for categorical outcomes. See [docs/forecasting-readiness.md](docs/forecasting-readiness.md) for the feature groups and training handoff.
+The forecasting target is a continuous consumption value. Step 1 therefore
+starts with fixed naive rules before any trained model. A later first trained
+model can use linear regression or a regularized linear regressor; logistic
+regression is for categorical outcomes and is not appropriate here. See
+[docs/forecasting-readiness.md](docs/forecasting-readiness.md) for the baseline
+protocol, feature groups, and training handoff.
 
 The retrospective weather EDA uses exploratory heating and cooling bases of 18 C
 and 22 C. Its combined nonlinear feature is:
