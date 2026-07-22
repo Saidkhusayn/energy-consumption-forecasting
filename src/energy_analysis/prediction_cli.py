@@ -38,7 +38,7 @@ def main() -> None:
         )
     if not args.model_file.exists():
         raise FileNotFoundError(
-            f"Missing {args.model_file}; run energy-select-model before prediction"
+            f"Missing {args.model_file}; run energy-train-stronger before prediction"
         )
     daily_history = pd.read_csv(args.daily_input)
     holidays = load_public_holidays(args.holiday_file)

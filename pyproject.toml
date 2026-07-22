@@ -20,6 +20,7 @@ dependencies = [
 energy-analysis = "energy_analysis.cli:main"
 energy-train-baselines = "energy_analysis.modeling_cli:main"
 energy-select-model = "energy_analysis.model_selection_cli:main"
+energy-train-stronger = "energy_analysis.stronger_modeling_cli:main"
 energy-predict-next-day = "energy_analysis.prediction_cli:main"
 
 [project.optional-dependencies]

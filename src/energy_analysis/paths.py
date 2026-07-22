@@ -17,9 +17,11 @@ MODELING_REPORT_DIR = REPORTS_DIR / "generated" / "baseline-modeling"
 MODELING_ARTIFACTS_DIR = MODELING_REPORT_DIR / "artifacts"
 MODEL_SELECTION_REPORT_DIR = REPORTS_DIR / "generated" / "model-selection"
 MODEL_SELECTION_ARTIFACTS_DIR = MODEL_SELECTION_REPORT_DIR / "artifacts"
+STRONGER_MODEL_REPORT_DIR = REPORTS_DIR / "generated" / "stronger-modeling"
+STRONGER_MODEL_ARTIFACTS_DIR = STRONGER_MODEL_REPORT_DIR / "artifacts"
 SELECTED_MODEL_FILE = (
-    MODEL_SELECTION_ARTIFACTS_DIR / "model" / "selected_model.joblib"
+    STRONGER_MODEL_ARTIFACTS_DIR / "model" / "selected_model.joblib"
 )
 NEXT_DAY_PREDICTION_FILE = (
-    MODEL_SELECTION_REPORT_DIR / "predictions" / "next_day_prediction.csv"
+    STRONGER_MODEL_REPORT_DIR / "predictions" / "next_day_prediction.csv"
 )
