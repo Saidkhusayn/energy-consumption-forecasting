@@ -1,0 +1,13 @@
+outer_window,selected_config_id,loss,n_estimators,learning_rate,max_depth,min_samples_leaf,subsample,alpha,max_features,random_state
+monthly_backtest_2023-06,GBR-05,huber,150,0.03,2,10,1.0,0.9,,42
+monthly_backtest_2023-07,GBR-07,huber,150,0.05,2,20,1.0,0.9,,42
+monthly_backtest_2023-08,GBR-07,huber,150,0.05,2,20,1.0,0.9,,42
+monthly_backtest_2023-09,GBR-07,huber,150,0.05,2,20,1.0,0.9,,42
+monthly_backtest_2023-10,GBR-08,huber,250,0.05,3,20,0.8,0.9,,42
+monthly_backtest_2023-11,GBR-08,huber,250,0.05,3,20,0.8,0.9,,42
+monthly_backtest_2023-12,GBR-06,huber,250,0.03,2,20,0.8,0.9,,42
+monthly_backtest_2024-01,GBR-05,huber,150,0.03,2,10,1.0,0.9,,42
+monthly_backtest_2024-02,GBR-05,huber,150,0.03,2,10,1.0,0.9,,42
+monthly_backtest_2024-03,GBR-05,huber,150,0.03,2,10,1.0,0.9,,42
+monthly_backtest_2024-04,GBR-06,huber,250,0.03,2,20,0.8,0.9,,42
+monthly_backtest_2024-05,GBR-07,huber,150,0.05,2,20,1.0,0.9,,42

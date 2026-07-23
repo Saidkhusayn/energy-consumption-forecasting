@@ -1,0 +1,2 @@
+target,prediction_horizon_days,forecast_mode,data_start,data_end,development_end,reused_holdout_start,reused_holdout_end,outer_development_months,inner_validation_months,search_configurations,locked_config_id,development_accepted,holdout_safety_passed,deployment_approved,selected_operational_model,weather_used,holdout_status,scikit_learn_version
+total_consumption_raw_unit,1,rolling_one_day_ahead,2022-01-31,2024-12-31,2024-05-31,2024-06-01,2024-12-31,12,3,8,GBR-06,False,True,False,linear_regression,False,reused_audit_not_fresh_unseen_test,1.9.0

@@ -1,0 +1,2 @@
+prediction_date,history_available_through,model_trained_through,model_name,feature_set,prediction_horizon_days,predicted_consumption_raw_unit,verification_status
+2025-01-01,2024-12-31,2024-12-31,linear_regression,baseline,1,123309455.35981894,unverified_no_actual_target

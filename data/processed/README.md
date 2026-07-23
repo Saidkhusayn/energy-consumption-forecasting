@@ -25,3 +25,6 @@ generated weather tables while retaining the forecasting table's empty optional
 weather-history columns.
 
 Additional files contain system summaries and data-quality review records. See `docs/data-dictionary.md` for their columns and privacy level.
+
+Complete model-evaluation artifacts and presentation outputs are generated
+separately under `reports/generated/baseline-modeling/`.

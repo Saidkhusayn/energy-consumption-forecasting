@@ -16,6 +16,7 @@ from .io import (
     load_meter_readings,
     load_payments,
 )
+from .modeling import evaluate_baseline_models, write_modeling_artifacts
 from .weather import (
     build_temperature_sensitivity_features,
     build_weather_artifacts,
@@ -31,6 +32,7 @@ __all__ = [
     "build_temperature_sensitivity_features",
     "build_weather_augmented_training_dataset",
     "build_weather_artifacts",
+    "evaluate_baseline_models",
     "load_account_balances",
     "load_daily_weather",
     "load_energy_data",
@@ -39,5 +41,6 @@ __all__ = [
     "write_consumption_artifacts",
     "write_eda_artifacts",
     "write_forecasting_features",
+    "write_modeling_artifacts",
     "write_weather_artifacts",
 ]

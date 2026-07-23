@@ -1,0 +1,9 @@
+model,feature_set,candidate_role,windows,prediction_rows,mae_raw_unit,rmse_raw_unit,wape_pct,mean_error_raw_unit,r2,selection_eligible,selection_note,development_mae_rank,selected_for_holdout
+linear_regression,baseline,operational_candidate,12,366,3312056.71705755,4809852.98981578,3.4689495557561805,-32065.540143415168,0.9479022220428587,True,Weather-free and available under the current next-day contract.,1,True
+ridge_regression,baseline,operational_candidate,12,366,3325265.136805324,4828108.893423705,3.4827836611868954,-29502.59827109013,0.9475059949814516,True,Weather-free and available under the current next-day contract.,2,False
+hist_gradient_boosting,baseline,operational_candidate,12,366,4138651.269194693,6058339.277757011,4.334700069525778,163176.8176061055,0.9173462091294929,True,Weather-free nonlinear candidate with fixed settings.,3,False
+linear_regression,weather_augmented,research_candidate,12,366,2544231.0042921114,3552908.496318751,2.6647517739131956,-330189.06068561244,0.9715734836618926,False,Historical weather timing is not operationally confirmed.,,False
+ridge_regression,weather_augmented,research_candidate,12,366,2554049.0514160655,3565977.1424757834,2.6750349040400527,-345852.0765924899,0.9713639768198166,False,Historical weather timing is not operationally confirmed.,,False
+hist_gradient_boosting,weather_augmented,research_candidate,12,366,3157124.9231807087,4414529.544644018,3.306678609496826,-1374418.2651579448,0.9561141564444056,False,Historical weather timing is not operationally confirmed.,,False
+naive_previous_day,persistence,benchmark,12,366,3478145.8517264826,5138527.691436189,3.6429063684395033,2271.597656977714,0.9405388919847129,False,Comparison benchmark; it does not learn model parameters.,,False
+naive_previous_week,persistence,benchmark,12,366,11688572.20582848,15917978.632587556,12.242262383977225,-61693.28049894719,0.42940044325910975,False,Comparison benchmark; it does not learn model parameters.,,False

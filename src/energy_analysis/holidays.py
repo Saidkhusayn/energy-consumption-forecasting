@@ -18,6 +18,17 @@ HOLIDAY_COLUMNS = {
     "source_url",
 }
 HOLIDAY_TYPES = {"fixed_date", "religious_variable_date"}
+STATUTORY_HOLIDAY_KEYS = {
+    "new_year",
+    "international_womens_day",
+    "navruz",
+    "eid_al_fitr",
+    "memory_and_honor_day",
+    "eid_al_adha",
+    "independence_day",
+    "teachers_and_mentors_day",
+    "constitution_day",
+}
 DEFAULT_EVENT_WINDOW_DAYS = 3
 DEFAULT_CONTROL_WEEKS = 4
 MIN_CONTROL_DAYS = 4
@@ -64,6 +75,28 @@ def prepare_public_holidays(holidays: pd.DataFrame) -> pd.DataFrame:
 def load_public_holidays(path: Path = PUBLIC_HOLIDAYS_FILE) -> pd.DataFrame:
     """Load and validate the committed public-holiday reference table."""
     return prepare_public_holidays(pd.read_csv(path))
+
+
+def require_complete_holiday_year(
+    holidays: pd.DataFrame,
+    year: int,
+) -> pd.DataFrame:
+    """Validate that every statutory holiday is available for a forecast year."""
+    prepared = prepare_public_holidays(holidays)
+    year_rows = prepared.loc[prepared["date"].dt.year.eq(year)]
+    observed = set(year_rows["holiday_key"])
+    missing = sorted(STATUTORY_HOLIDAY_KEYS - observed)
+    unexpected = sorted(observed - STATUTORY_HOLIDAY_KEYS)
+    if missing or unexpected:
+        details = []
+        if missing:
+            details.append("missing: " + ", ".join(missing))
+        if unexpected:
+            details.append("unexpected: " + ", ".join(unexpected))
+        raise ValueError(
+            f"Holiday reference is incomplete for {year} ({'; '.join(details)})"
+        )
+    return prepared
 
 
 def _holiday_window_dates(
@@ -236,24 +269,27 @@ def build_holiday_artifacts(
     if daily["date"].duplicated().any():
         raise ValueError("Daily consumption data contains duplicate dates")
 
-    daily_dates = set(daily["date"])
-    missing_dates = sorted(set(prepared_holidays["date"]) - daily_dates)
-    if missing_dates:
-        examples = ", ".join(date.date().isoformat() for date in missing_dates[:3])
-        raise ValueError(f"Holiday dates fall outside daily consumption data: {examples}")
+    observed_holidays = prepared_holidays.loc[
+        prepared_holidays["date"].between(
+            daily["date"].min(),
+            daily["date"].max(),
+        )
+    ].copy()
+    if observed_holidays.empty:
+        raise ValueError("No holiday dates overlap the daily consumption data")
 
     daily_holidays = daily.merge(
-        prepared_holidays, on="date", how="left", validate="one_to_one"
+        observed_holidays, on="date", how="left", validate="one_to_one"
     )
     daily_holidays["is_public_holiday"] = daily_holidays["holiday_key"].notna()
     daily_by_date = daily_holidays.set_index("date")
     excluded_control_dates = _holiday_window_dates(
-        prepared_holidays["date"], event_window_days
+        observed_holidays["date"], event_window_days
     )
 
     event_rows = []
     window_rows = []
-    for _, holiday in prepared_holidays.iterrows():
+    for _, holiday in observed_holidays.iterrows():
         holiday_date = holiday["date"]
         holiday_target = daily_by_date.loc[holiday_date]
         holiday_baseline = _same_weekday_baseline(

@@ -24,6 +24,7 @@ from energy_analysis.forecasting import (
     add_past_weather_features,
     build_baseline_training_dataset,
     build_forecasting_features,
+    build_next_day_baseline_features,
     build_weather_augmented_training_dataset,
     write_forecasting_features,
 )
@@ -178,6 +179,33 @@ def sample_holidays() -> pd.DataFrame:
     )
 
 
+def complete_holiday_year(year: int) -> pd.DataFrame:
+    keys = [
+        "new_year",
+        "international_womens_day",
+        "navruz",
+        "eid_al_fitr",
+        "memory_and_honor_day",
+        "eid_al_adha",
+        "independence_day",
+        "teachers_and_mentors_day",
+        "constitution_day",
+    ]
+    dates = pd.date_range(f"{year}-01-01", periods=len(keys), freq="30D")
+    return pd.DataFrame(
+        {
+            "date": dates,
+            "holiday_key": keys,
+            "holiday_name": [key.replace("_", " ").title() for key in keys],
+            "holiday_type": [
+                "religious_variable_date" if key.startswith("eid_") else "fixed_date"
+                for key in keys
+            ],
+            "source_url": [f"https://example.test/{key}" for key in keys],
+        }
+    )
+
+
 def sample_weather(periods: int = 400) -> pd.DataFrame:
     temperature = np.resize(np.array([0.0, 10.0, 20.0, 30.0]), periods)
     return pd.DataFrame(
@@ -189,6 +217,30 @@ def sample_weather(periods: int = 400) -> pd.DataFrame:
             "source_file": ["weather.csv"] * periods,
         }
     )
+
+
+def test_next_day_features_match_historical_feature_construction() -> None:
+    daily = sample_daily()
+    holidays = complete_holiday_year(2024)
+    historical = build_forecasting_features(daily, holidays=holidays).loc[
+        [len(daily) - 1],
+        ["date", *BASELINE_PREDICTOR_COLUMNS],
+    ].reset_index(drop=True)
+
+    next_day = build_next_day_baseline_features(
+        daily.iloc[:-1],
+        holidays,
+    )
+
+    pd.testing.assert_frame_equal(next_day, historical, check_dtype=False)
+
+
+def test_next_day_features_require_complete_holiday_year() -> None:
+    daily = sample_daily()
+    incomplete_holidays = complete_holiday_year(2024).iloc[:-1]
+
+    with pytest.raises(ValueError, match="incomplete for 2024"):
+        build_next_day_baseline_features(daily.iloc[:-1], incomplete_holidays)
 
 
 def test_calendar_features_use_calendar_and_iso_definitions() -> None:

@@ -80,6 +80,20 @@ must not be substituted.
 
 These features are past-only relative to the completed daily table. Daily consumption is allocated retrospectively when a cumulative interval endpoint reading is available, so a production forecast must also confirm when each allocated target became observable. The current source contract has reading dates but no separate ingestion or release timestamps for reconstructing point-in-time snapshots.
 
+## Baseline Model Evaluation
+
+Model evaluation uses an ordered 80% development and 20% final-holdout split.
+Within development, twelve expanding-window folds validate complete calendar
+months from June 2023 through May 2024. Preprocessing and regression parameters
+are fitted on earlier training rows only. Persistence, ordinary linear, and
+fixed-alpha ridge baselines are compared with MAE, RMSE, WAPE, mean error, and
+R-squared. Full definitions are in [modeling-methods.md](modeling-methods.md).
+
+The weather-augmented comparison uses the same dates and folds but only lagged
+observations. It remains retrospective research until the source, station, and
+observation release timing are confirmed. No target-day realized weather is a
+model predictor.
+
 ## Spike and Drop Candidates
 
 The detector uses a centered 29-day rolling median. Deviation is divided by `1.4826 * rolling MAD`, where MAD is the rolling median absolute deviation. Scores of at least `4.5` are spikes and scores of at most `-4.5` are drops.

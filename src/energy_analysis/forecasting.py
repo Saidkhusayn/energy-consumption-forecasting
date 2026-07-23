@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
-from .holidays import prepare_public_holidays
+from .holidays import prepare_public_holidays, require_complete_holiday_year
 from .weather import build_temperature_sensitivity_features, prepare_daily_weather
 
 
@@ -317,6 +317,46 @@ def _add_holiday_features(
     ).isin(holiday_dates)
 
 
+def _add_calendar_features(
+    features: pd.DataFrame,
+    holidays: pd.DataFrame | None,
+    *,
+    time_index_start: int = 0,
+) -> None:
+    """Add calendar-known predictors with a configurable timeline origin."""
+    dates = features[DATE_COLUMN].dt
+    features["year"] = dates.year.astype("int16")
+    features["quarter"] = dates.quarter.astype("int8")
+    features["month"] = dates.month.astype("int8")
+    features["day_of_month"] = dates.day.astype("int8")
+    features["day_of_week"] = dates.dayofweek.astype("int8")
+    features["day_of_year"] = dates.dayofyear.astype("int16")
+    features["week_of_year"] = dates.isocalendar().week.astype("int8")
+    features["is_weekend"] = dates.dayofweek.ge(5).astype(bool)
+
+    features["time_index"] = np.arange(
+        time_index_start,
+        time_index_start + len(features),
+        dtype="int32",
+    )
+    annual_phase = 2 * np.pi * (dates.dayofyear - 1) / 365.2425
+    features["day_of_year_sin"] = np.sin(annual_phase)
+    features["day_of_year_cos"] = np.cos(annual_phase)
+    features["day_of_year_sin_2"] = np.sin(2 * annual_phase)
+    features["day_of_year_cos_2"] = np.cos(2 * annual_phase)
+    weekday_names = (
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    )
+    for day_number, day_name in enumerate(weekday_names, start=1):
+        features[f"is_{day_name}"] = dates.dayofweek.eq(day_number)
+    _add_holiday_features(features, holidays)
+
+
 def add_past_weather_features(
     features: pd.DataFrame, weather: pd.DataFrame | None
 ) -> pd.DataFrame:
@@ -377,33 +417,7 @@ def build_forecasting_features(
     target = features[TARGET_COLUMN].astype("float64")
     reporting_consumers = features[REPORTING_COLUMN].astype("float64")
 
-    dates = features[DATE_COLUMN].dt
-    features["year"] = dates.year.astype("int16")
-    features["quarter"] = dates.quarter.astype("int8")
-    features["month"] = dates.month.astype("int8")
-    features["day_of_month"] = dates.day.astype("int8")
-    features["day_of_week"] = dates.dayofweek.astype("int8")
-    features["day_of_year"] = dates.dayofyear.astype("int16")
-    features["week_of_year"] = dates.isocalendar().week.astype("int8")
-    features["is_weekend"] = dates.dayofweek.ge(5).astype(bool)
-
-    features["time_index"] = np.arange(len(features), dtype="int32")
-    annual_phase = 2 * np.pi * (dates.dayofyear - 1) / 365.2425
-    features["day_of_year_sin"] = np.sin(annual_phase)
-    features["day_of_year_cos"] = np.cos(annual_phase)
-    features["day_of_year_sin_2"] = np.sin(2 * annual_phase)
-    features["day_of_year_cos_2"] = np.cos(2 * annual_phase)
-    weekday_names = (
-        "tuesday",
-        "wednesday",
-        "thursday",
-        "friday",
-        "saturday",
-        "sunday",
-    )
-    for day_number, day_name in enumerate(weekday_names, start=1):
-        features[f"is_{day_name}"] = dates.dayofweek.eq(day_number)
-    _add_holiday_features(features, holidays)
+    _add_calendar_features(features, holidays)
 
     for lag_days in (1, 2, 3, 7, 14, 28, 30, 365):
         features[f"consumption_lag_{lag_days}"] = target.shift(lag_days)
@@ -466,6 +480,71 @@ def build_forecasting_features(
         & features["consumption_lag_365"].notna()
     )
     return features
+
+
+def build_next_day_baseline_features(
+    daily_history: pd.DataFrame,
+    holidays: pd.DataFrame,
+) -> pd.DataFrame:
+    """Build the exact weather-free predictor row for the next calendar day."""
+    history = _validate_daily_data(daily_history)
+    if len(history) < 30:
+        raise ValueError("At least 30 complete history days are required")
+
+    target_date = history[DATE_COLUMN].iloc[-1] + pd.Timedelta(days=1)
+    prepared_holidays = require_complete_holiday_year(
+        holidays,
+        int(target_date.year),
+    )
+    row = pd.DataFrame({DATE_COLUMN: [target_date]})
+    _add_calendar_features(
+        row,
+        prepared_holidays,
+        time_index_start=len(history),
+    )
+
+    consumption = history[TARGET_COLUMN].astype("float64")
+    reporting = history[REPORTING_COLUMN].astype("float64")
+    for lag_days in (1, 2, 7, 14, 28):
+        row[f"consumption_lag_{lag_days}"] = consumption.iloc[-lag_days]
+
+    for window_days in (7, 30):
+        consumption_window = consumption.iloc[-window_days:]
+        row[f"consumption_rolling_mean_{window_days}"] = (
+            consumption_window.mean()
+        )
+        row[f"consumption_rolling_std_{window_days}"] = consumption_window.std()
+        row[f"consumption_rolling_median_{window_days}"] = (
+            consumption_window.median()
+        )
+
+    row["consumption_change_1d"] = (
+        row["consumption_lag_1"] - row["consumption_lag_2"]
+    )
+    row["consumption_same_week_change"] = (
+        row["consumption_lag_7"] - row["consumption_lag_14"]
+    )
+    row["consumption_recent_trend"] = (
+        row["consumption_rolling_mean_7"]
+        - row["consumption_rolling_mean_30"]
+    )
+
+    row["reporting_consumers_lag_1"] = reporting.iloc[-1]
+    row["reporting_consumers_lag_7"] = reporting.iloc[-7]
+    row["reporting_consumers_rolling_mean_7"] = reporting.iloc[-7:].mean()
+    row["reporting_consumers_rolling_mean_30"] = reporting.iloc[-30:].mean()
+    row["reporting_consumers_recent_trend"] = (
+        row["reporting_consumers_rolling_mean_7"]
+        - row["reporting_consumers_rolling_mean_30"]
+    )
+
+    predictors = row.loc[:, [DATE_COLUMN, *BASELINE_PREDICTOR_COLUMNS]].copy()
+    values = predictors.loc[:, BASELINE_PREDICTOR_COLUMNS].to_numpy(
+        dtype="float64"
+    )
+    if not np.isfinite(values).all():
+        raise ValueError("Next-day baseline predictors must be complete and finite")
+    return predictors
 
 
 def build_baseline_training_dataset(features: pd.DataFrame) -> pd.DataFrame:

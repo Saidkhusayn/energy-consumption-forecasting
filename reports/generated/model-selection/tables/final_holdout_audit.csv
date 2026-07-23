@@ -1,0 +1,3 @@
+model,feature_set,candidate_role,training_rows,test_rows,train_start,train_end,test_start,test_end,mae_raw_unit,rmse_raw_unit,wape_pct,mean_error_raw_unit,r2
+naive_previous_day,persistence,benchmark,852,214,2022-01-31,2024-05-31,2024-06-01,2024-12-31,4151381.113156155,5777933.547409125,4.0448205607942525,-261631.76605936,0.9491818304309558
+linear_regression,baseline,operational_candidate,852,214,2022-01-31,2024-05-31,2024-06-01,2024-12-31,3723530.4968628194,5361396.797531844,3.6279523132013263,-558119.6853068976,0.9562447838197771

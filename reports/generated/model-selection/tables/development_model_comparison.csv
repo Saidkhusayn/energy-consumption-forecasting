@@ -1,0 +1,9 @@
+model_name,candidate_role,selection_eligible,development_mae_rank,selected_for_holdout,development_mae_million,wape_pct,r2,selection_note
+Linear - operational features,operational_candidate,True,1,True,3.31205671705755,3.4689495557561805,0.9479022220428587,Weather-free and available under the current next-day contract.
+Ridge - operational features,operational_candidate,True,2,False,3.325265136805324,3.4827836611868954,0.9475059949814516,Weather-free and available under the current next-day contract.
+Gradient boosting - operational features,operational_candidate,True,3,False,4.138651269194693,4.334700069525778,0.9173462091294929,Weather-free nonlinear candidate with fixed settings.
+Linear - historical weather,research_candidate,False,,False,2.5442310042921115,2.6647517739131956,0.9715734836618926,Historical weather timing is not operationally confirmed.
+Ridge - historical weather,research_candidate,False,,False,2.5540490514160656,2.6750349040400527,0.9713639768198166,Historical weather timing is not operationally confirmed.
+Gradient boosting - historical weather,research_candidate,False,,False,3.157124923180709,3.306678609496826,0.9561141564444056,Historical weather timing is not operationally confirmed.
+Previous day,benchmark,False,,False,3.4781458517264827,3.6429063684395033,0.9405388919847129,Comparison benchmark; it does not learn model parameters.
+Previous week,benchmark,False,,False,11.68857220582848,12.242262383977225,0.42940044325910975,Comparison benchmark; it does not learn model parameters.

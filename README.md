@@ -1,6 +1,10 @@
 # Energy Consumption Analysis
 
-Reproducible preparation, exploratory analysis, and leakage-safe forecasting features for cumulative electricity meter readings. The project converts raw consumer readings into a daily system series, adds quality and anomaly signals, creates stable consumer-use segments, and presents the results in executed Jupyter notebooks.
+Reproducible preparation, exploratory analysis, leakage-safe forecasting, and
+operational prediction for cumulative electricity meter readings. The project
+converts raw consumer readings into a daily system series, adds quality and
+anomaly signals, creates stable consumer-use segments, and records results in
+executed notebooks and reviewed model reports.
 
 The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have not been confirmed, so the code and charts intentionally report **raw units** rather than assuming Wh or kWh.
 
@@ -10,6 +14,10 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - Leakage-safe calendar, holiday, lag, rolling, trend, and optional observed-weather-history features for forecasting
 - A complete-row baseline training table with an explicit predictor contract
 - A separate chronological evaluation command for three fixed one-day-ahead naive baselines
+- Rolling-origin evaluation of persistence, linear, and ridge regression baselines
+- Development-only comparison with histogram gradient boosting and explicit model selection
+- Nested chronological tuning of a small-data gradient-boosting challenger with strict linear fallback
+- Saved weather-free operational model and one-day-ahead prediction command
 - Monthly, seasonal, year-to-year, and day-of-week comparisons
 - Robust spike and drop candidates with reporting-quality context
 - Low-, medium-, and high-use consumer segments tracked over time
@@ -30,7 +38,10 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   |   `-- naive-baseline-evaluation.md
 |   |-- analysis-methods.md
 |   |-- data-dictionary.md
-|   `-- forecasting-readiness.md
+|   |-- forecasting-readiness.md
+|   |-- modeling-methods.md
+|   |-- stronger-modeling.md
+|   `-- operational-forecasting.md
 |-- notebooks/
 |   |-- 01_system_consumption_trends.ipynb
 |   |-- 02_spike_drop_detection.ipynb
@@ -38,6 +49,8 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   |-- 04_temperature_effects.ipynb
 |   |-- 05_holiday_effects.ipynb
 |   `-- figures/             # Reviewed chart exports
+|-- reports/
+|   `-- generated/           # Versioned model artifacts, summaries, and charts
 |-- src/energy_analysis/     # Loading, preparation, features, and CLI
 |-- tests/                   # Fast tests using synthetic data
 |-- AGENTS.md                # Repository rules for AI coding agents
@@ -87,13 +100,15 @@ zero rows and removes stale generated weather EDA tables from the selected
 processed output directory.
 
 The generic calendar, holiday, consumption-history, and reporting-history
-feature engineering predates this addition. The weather-history fields are
-candidate predictors derived from the nonlinear EDA pattern; no experiment has
-yet shown that they improve out-of-sample forecast accuracy. Later modeling
-must compare otherwise identical chronological evaluations with and without
-these temperature features.
+feature engineering predates this addition. The weather-history fields improve
+the retrospective development comparison, but remain operationally ineligible
+until their release timing or archived forecasts are documented.
 
-With the current data, both training tables contain 1,066 dates from 2022-01-31 through 2024-12-31. The baseline has 33 predictors and the weather-augmented comparison has 40. They are ready for identical chronological train/validation splits, but no model is trained by the processing command.
+With the current data, both training tables contain 1,066 dates from 2022-01-31
+through 2024-12-31. The baseline has 33 predictors and the weather-augmented
+comparison has 40. Their aligned dates support the controlled trained-model
+weather comparison; `energy-analysis` itself prepares data and does not train a
+model.
 
 ## Naive Baseline Evaluation
 
@@ -153,10 +168,80 @@ cumulative-reading endpoints, and source ingestion or release timestamps are
 unavailable, so the experiment cannot prove full operational point-in-time
 availability.
 
-The tracked experiment report is currently an explicit pending template; no
-private-data evaluation was run as part of this code change. Running
-`energy-evaluate-naive` locally will replace it with the actual date ranges,
-split counts, and metrics produced from the selected input artifact.
+The official naive evaluation has been completed and independently audited. Its
+tracked [experiment report](docs/experiments/naive-baseline-evaluation.md)
+contains the measured split boundaries and metrics. The previous-day rule was
+the strongest of the three naive rules; on the final holdout it achieved
+approximately 4.151 million raw units MAE, 5.778 million raw units RMSE, and
+3.983% MAPE.
+
+The separate evaluator verifies a clean working tree before creating outputs
+and records both the full source commit and the Git-verified clean-tree state.
+The tracked report identifies commit
+`8c3a80eea8c983ae714110e0f99c5c7e24e9d05c` as the implementation that
+produced the measured results. Its generated CSVs remain ignored.
+
+## Trained Modeling and Operational Forecasting
+
+### Baseline Model Evaluation
+
+Train and evaluate the declared baseline models after rebuilding the processed
+tables:
+
+```bash
+energy-train-baselines
+```
+
+This uses twelve monthly expanding-window backtests inside the first 80% of the
+timeline and a final chronological 20% holdout. It evaluates previous-day,
+previous-week, linear regression, and ridge regression baselines. Modeling
+artifacts, a plain-language summary, simplified tables, and presentation-ready
+charts are written to `reports/generated/baseline-modeling/`. These aggregate
+modeling results are intentionally tracked so the team shares the same reviewed
+baseline evidence. See
+[docs/modeling-methods.md](docs/modeling-methods.md) for the exact leakage and
+weather rules.
+
+The models predict one daily value at a time. A "monthly backtest" means the
+daily prediction errors are evaluated over one complete month; it does not mean
+the model predicts one monthly total.
+
+This trained-model protocol uses twelve complete monthly development windows;
+it is separate from the naive evaluator's four near-equal validation blocks.
+The two workflows are chronological but do not use identical development-window
+structures.
+
+### Model Selection, Stronger Modeling, and Next-Day Inference
+
+Complete controlled model selection, save the fitted operational model, and
+create the next-day prediction:
+
+```bash
+energy-select-model
+energy-train-stronger
+energy-predict-next-day
+```
+
+The selection command compares the existing baselines with one fixed histogram
+gradient boosting candidate. It selects using development-month MAE only,
+audits the fixed choice on the final holdout, and retrains the winner on all
+eligible rows. Outputs are tracked under
+`reports/generated/model-selection/`. See
+[docs/operational-forecasting.md](docs/operational-forecasting.md).
+
+`energy-train-stronger` then tests one additional small-data gradient-boosting
+family using nested chronological tuning inside the same development period.
+The exact eight configurations and acceptance rules are fixed in code. The
+challenger is compared with linear, ridge, histogram boosting, and persistence
+on identical outer months. Current results keep linear regression because the
+challenger was 2.02% worse on pooled development MAE and won only 5 of 12
+months. Full evidence is tracked under
+`reports/generated/stronger-modeling/`; see
+[docs/stronger-modeling.md](docs/stronger-modeling.md).
+
+Weather results remain retrospective research only because their forecast-time
+availability has not been established. Weather-free Linear Regression remains
+the selected operational model saved for `energy-predict-next-day`.
 
 ## Notebooks
 
@@ -194,6 +279,18 @@ python -m pytest
 # Evaluate the fixed naive baselines after preparing processed data
 energy-evaluate-naive
 
+# Run chronological baseline model evaluation
+energy-train-baselines
+
+# Select, audit, and fit the operational model
+energy-select-model
+
+# Run nested stronger-model evaluation and preserve the accepted fallback
+energy-train-stronger
+
+# Predict the day after the latest completed daily record
+energy-predict-next-day
+
 # Regenerate the coworker's standalone chart exports
 python create_eda_charts.py
 
@@ -225,12 +322,20 @@ The EDA and forecasting tables serve different purposes. In `daily_consumption_f
 
 `daily_forecasting_features.csv` keeps `total_consumption_raw_unit` as the target and derives calendar encodings, holiday flags, target lags, 7-day and 30-day rolling statistics, change features, and reporting-history features. Historical target and reporting features start from `shift(1)`, so the current day's target is never used as its own predictor. Current-day reporting, interval, and quality fields remain available for filtering and diagnostics but are excluded from the baseline training dataset. Feature-availability flags identify complete rows without dropping earlier history from the full feature table.
 
-The forecasting target is a continuous consumption value. Step 1 therefore
-starts with fixed naive rules before any trained model. A later first trained
-model can use linear regression or a regularized linear regressor; logistic
-regression is for categorical outcomes and is not appropriate here. See
+The forecasting target is continuous. The project first establishes fixed naive
+reference scores, then evaluates trained linear, ridge, and controlled nonlinear
+regressors. Logistic regression is for categorical outcomes and is not
+appropriate here. Weather-free Linear Regression remains the selected
+operational model. See
 [docs/forecasting-readiness.md](docs/forecasting-readiness.md) for the baseline
-protocol, feature groups, and training handoff.
+protocol, feature groups, and modeling handoff.
+
+Trained-model baseline evaluation never randomly splits or shuffles the daily
+series. It uses monthly rolling-origin backtests across all seasons, followed by
+a June-December 2024 holdout. The separate naive evaluation uses its documented
+four-block development protocol. Target-day observed weather is excluded; the
+weather comparison uses lagged observations only and remains retrospective
+until source and release timing are confirmed.
 
 The retrospective weather EDA uses exploratory heating and cooling bases of 18 C
 and 22 C. Its combined nonlinear feature is:
@@ -267,7 +372,9 @@ Holiday comparisons use the median of nearby dates on the same weekday. Low mete
 
 Raw and processed CSVs remain outside Git even though the repository is private. They contain consumer identifiers or can reveal individual usage behavior. Share one controlled copy through the team's private cloud storage and use the same file set locally.
 
-Code, documentation, notebooks, and reviewed aggregate chart images belong in Git. Before pushing, confirm no CSV is staged:
+Code, documentation, notebooks, reviewed aggregate chart images, and aggregate
+model reports belong in Git. Raw and processed CSVs must remain untracked.
+Before pushing, inspect staged paths:
 
 ```bash
 git status --short

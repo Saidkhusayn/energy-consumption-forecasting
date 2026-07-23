@@ -17,6 +17,15 @@ Before editing:
 - `src/energy_analysis/consumption.py`: cumulative-reading interval logic and system aggregation.
 - `src/energy_analysis/features.py`: calendar, anomaly, and stable consumer-segment features.
 - `src/energy_analysis/forecasting.py`: past-only features, explicit baseline predictors, and training-table preparation.
+- `src/energy_analysis/modeling.py`: chronological backtests, baseline regressors, metrics, and evaluation artifacts.
+- `src/energy_analysis/model_reporting.py`: local presentation summaries, tables, and figures from model artifacts.
+- `src/energy_analysis/modeling_cli.py`: the supported model-evaluation entry point, installed as `energy-train-baselines`.
+- `src/energy_analysis/model_selection.py`: development-only candidate comparison, selection, holdout audit, and fitted artifact.
+- `src/energy_analysis/model_selection_reporting.py`: tracked selection summaries, tables, and figures.
+- `src/energy_analysis/stronger_modeling.py`: nested gradient-boosting tuning, acceptance, reused-holdout audit, and fallback fitting.
+- `src/energy_analysis/stronger_model_diagnostics.py`: stronger-model acceptance, uncertainty, contextual diagnostics, and artifact metadata.
+- `src/energy_analysis/stronger_model_reporting.py`: tracked stronger-model summaries, tables, and figures.
+- `src/energy_analysis/prediction.py`: validated next-day inference with the selected weather-free model.
 - `src/energy_analysis/weather.py`: optional weather validation and date-based joins.
 - `src/energy_analysis/holidays.py`: public-holiday validation, local controls, and event windows.
 - `src/energy_analysis/cli.py`: the single supported processing entry point, installed as `energy-analysis`.
@@ -27,6 +36,7 @@ Before editing:
 
 - Never commit CSVs from `data/raw/` or `data/processed/`.
 - Treat consumer IDs, readings, balances, payments, profiles, and anomaly records as sensitive even in a private repository.
+- Aggregate model reports under `reports/generated/` are intentionally tracked; never place consumer-level predictions or identifiers there.
 - Keep raw files unchanged. Normalize headers and types in `io.py`.
 - Preserve `date` as the daily join key and validate join cardinality explicitly.
 - Do not invent meter units, weather locations, tariff meanings, or business explanations.
@@ -49,6 +59,7 @@ Before editing:
 - Weather comparisons append only `PAST_WEATHER_FEATURE_COLUMNS` through the explicit `WEATHER_AUGMENTED_PREDICTOR_COLUMNS` contract and must use the same eligible dates and chronological split as the baseline.
 - Forecasting calendar features use annual Fourier terms and weekday indicators with Monday as the reference.
 - Holiday and adjacent-day flags are known-in-advance predictors loaded from the committed reference table.
+- Next-day inference must use `build_next_day_baseline_features` and require complete holiday coverage for the target year.
 - Current-inclusive EDA trends, centered anomalies, and full-period segments are not same-day predictors.
 - Primary temperature comparisons exclude warm-up and low-coverage days and treat the response as nonlinear.
 - Temperature-extreme intensity is heating degrees below 18 C plus cooling degrees above 22 C; these are exploratory defaults, not optimized thresholds.
@@ -57,6 +68,16 @@ Before editing:
 - Holiday baselines use the median of the same weekday one to four weeks before and after the event, excluding warm-up and all holiday-centered windows.
 - Holiday events require at least four control days. Low meter-reading coverage is retained and reported because it may be part of the holiday operating pattern.
 - Model validation must split chronologically; never randomly shuffle daily time-series rows.
+- Baseline modeling reserves the final 20% by ordered rows and uses twelve complete monthly expanding-window backtests in the development period.
+- Fit scalers and models on training rows only. Target-day observed weather is never a model predictor.
+- Baseline models are previous-day persistence, previous-week persistence, standardized linear regression, and standardized ridge regression with predeclared `alpha=1.0`.
+- Model selection uses pooled development MAE only; benchmarks and historical-weather candidates are not selection-eligible.
+- The nonlinear candidate is histogram gradient boosting with fixed documented settings and `early_stopping=False`.
+- Open the final holdout only after selection, then fit the unchanged winner on all eligible rows.
+- Stronger-model tuning uses the locked eight `GradientBoostingRegressor` configurations and three inner complete months inside every outer development fold.
+- Stronger-model promotion requires every rule in `docs/stronger-modeling.md`; never expand the search after seeing results.
+- June-December 2024 is a reused audit for models introduced after baseline selection, not a fresh unseen test.
+- `energy-predict-next-day` uses the stronger-model phase's selected artifact, which remains linear when promotion fails.
 
 Change an invariant only when the task explicitly requires it. Update code, tests, `docs/analysis-methods.md`, and affected notebooks in the same logical change.
 
@@ -69,7 +90,8 @@ Change an invariant only when the task explicitly requires it. Update code, test
 5. Run `energy-analysis` when source contracts or processed features change.
 6. Execute changed notebooks from top to bottom and visually inspect every new or changed figure.
 7. Update the README, data dictionary, or methods document only where behavior changed.
-8. Commit each verified logical unit using Conventional Commits. Do not push unless asked.
+8. Visually inspect every changed report figure before committing generated reports.
+9. Commit each verified logical unit using Conventional Commits. Do not push unless asked.
 
 ## Verification
 
@@ -80,6 +102,10 @@ source .venv/bin/activate
 python -m pytest -q
 python -m compileall -q src tests
 energy-analysis
+energy-train-baselines
+energy-select-model
+energy-train-stronger
+energy-predict-next-day
 git diff --check
 git status --short
 ```

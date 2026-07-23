@@ -1,0 +1,4 @@
+window,evaluation_scope,model,feature_set,config_id,training_rows,test_rows,train_start,train_end,test_start,test_end,mae_raw_unit,rmse_raw_unit,wape_pct,mean_error_raw_unit,r2
+final_holdout,final_holdout,gradient_boosting_nested,baseline,GBR-06,852,214,2022-01-31,2024-05-31,2024-06-01,2024-12-31,3941604.439743982,5572655.459453751,3.84042858167589,-433455.0198763495,0.9527286159378722
+final_holdout,final_holdout,linear_regression,baseline,,852,214,2022-01-31,2024-05-31,2024-06-01,2024-12-31,3723530.4968628194,5361396.797531844,3.6279523132013263,-558119.6853068976,0.9562447838197771
+final_holdout,final_holdout,naive_previous_day,baseline,,852,214,2022-01-31,2024-05-31,2024-06-01,2024-12-31,4151381.113156155,5777933.547409125,4.0448205607942525,-261631.76605936,0.9491818304309558

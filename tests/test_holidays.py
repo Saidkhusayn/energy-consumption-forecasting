@@ -72,3 +72,28 @@ def test_warmup_holiday_is_not_analysis_eligible() -> None:
     event = build_holiday_artifacts(eda, sample_holidays()).holiday_event_effects.iloc[0]
 
     assert not event["analysis_eligible_flag"]
+
+
+def test_future_reference_holidays_are_ignored_by_historical_eda() -> None:
+    holidays = pd.concat(
+        [
+            sample_holidays(),
+            pd.DataFrame(
+                {
+                    "date": ["2025-01-01"],
+                    "holiday_key": ["new_year"],
+                    "holiday_name": ["New Year"],
+                    "holiday_type": ["fixed_date"],
+                    "source_url": ["https://example.test/new-year"],
+                }
+            ),
+        ],
+        ignore_index=True,
+    )
+
+    artifacts = build_holiday_artifacts(sample_eda(), holidays)
+
+    assert len(artifacts.holiday_event_effects) == 1
+    assert artifacts.holiday_event_effects.loc[0, "holiday_key"] == (
+        "international_womens_day"
+    )

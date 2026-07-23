@@ -1,0 +1,8 @@
+rule,threshold,observed,passed,development_accepted,holdout_safety_passed,deployment_approved,selected_operational_model
+mae_improvement_vs_linear,>= 2.0%,-2.016%,False,False,True,False,linear_regression
+mae_better_than_previous_day,challenger MAE < previous-day MAE,3378838.497088 < 3478145.851726,True,False,True,False,linear_regression
+monthly_wins_vs_linear,>= 7 of 12,5,False,False,True,False,linear_regression
+worst_season_regression,<= 10.0%,13.186%,False,False,True,False,linear_regression
+absolute_bias_increase,<= 250000,366184.999449,False,False,True,False,linear_regression
+finite_nonnegative_predictions,all predictions finite and >= 0,True,True,False,True,False,linear_regression
+fixed_seed_determinism,identical repeated predictions,True,True,False,True,False,linear_regression

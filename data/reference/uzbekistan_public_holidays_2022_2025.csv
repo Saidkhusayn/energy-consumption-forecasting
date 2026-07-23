@@ -26,3 +26,12 @@ date,holiday_key,holiday_name,holiday_type,source_url
 2024-09-01,independence_day,Independence Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
 2024-10-01,teachers_and_mentors_day,Teacher and Mentor Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
 2024-12-08,constitution_day,Constitution Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2025-01-01,new_year,New Year,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2025-03-08,international_womens_day,International Women's Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2025-03-21,navruz,Navruz,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2025-03-30,eid_al_fitr,Ramadan Hayit (Eid al-Fitr),religious_variable_date,https://president.uz/oz/lists/view/7976
+2025-05-09,memory_and_honor_day,Day of Memory and Honor,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2025-06-06,eid_al_adha,Qurbon Hayit (Eid al-Adha),religious_variable_date,https://www.president.uz/oz/lists/view/8178
+2025-09-01,independence_day,Independence Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2025-10-01,teachers_and_mentors_day,Teacher and Mentor Day,fixed_date,https://gov.uz/oz/advice/728/document/3753
+2025-12-08,constitution_day,Constitution Day,fixed_date,https://gov.uz/oz/advice/728/document/3753

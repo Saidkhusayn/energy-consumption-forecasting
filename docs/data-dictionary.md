@@ -25,6 +25,28 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `naive_baseline_predictions.csv` | Row-level predictions and errors for the three fixed naive rules | No |
 | `naive_baseline_metrics.csv` | Per-fold, combined-validation, and final-holdout MAE, RMSE, and MAPE | No |
 | `naive_baseline_splits.csv` | Auditable dates and row counts for development, expanding folds, and final holdout | No |
+| `modeling_evaluation_windows.csv` | Exact chronological training and evaluation date boundaries | No |
+| `modeling_predictions.csv` | Per-date actuals, predictions, and errors by window and model | No |
+| `modeling_fold_metrics.csv` | Metrics for every model and monthly/holdout window | No |
+| `modeling_summary_metrics.csv` | Pooled backtest and final-holdout metrics | No |
+| `modeling_period_metrics.csv` | Month and season error metrics | No |
+| `modeling_run_manifest.csv` | Prediction contract, split settings, predictor counts, and library version | No |
+| `selection_table.csv` | Development-only eligibility, ranking, and selected model | No |
+| `development_predictions.csv` | Per-date development predictions for every declared candidate | No |
+| `holdout_predictions.csv` | Final audit predictions for the selected model and previous-day benchmark | No |
+| `error_details.csv` | Selected-model development errors with calendar and holiday context | No |
+| `selected_model.joblib` | Trusted fitted weather-free estimator and inference metadata | No |
+| `next_day_prediction.csv` | One unverified prediction without an actual target value | No |
+| `search_space.csv` | Exact eight stronger-model configurations declared before evaluation | No |
+| `inner_windows.csv` | Chronological inner tuning windows inside each outer training period | No |
+| `inner_metrics.csv` | Per-configuration metrics used only for nested tuning | No |
+| `outer_choices.csv` | Configuration selected independently for every outer month | No |
+| `development_comparison.csv` | Pooled outer-fold baseline and challenger metrics | No |
+| `acceptance_decision.csv` | Predeclared promotion rules, observations, and pass/fail decision | No |
+| `bootstrap_interval.csv` | Paired seven-day block-bootstrap interval for challenger-minus-linear MAE | No |
+| `reused_holdout_metrics.csv` | Locked challenger, linear, and persistence metrics on the previously opened holdout | No |
+| `permutation_importance.csv` | Outer-fold challenger importance measured as MAE increase after shuffling | No |
+| `locked_challenger.joblib` | Trusted fitted challenger retained even when promotion fails | No |
 | `consumer_profiles.csv` | Per-consumer behavior and stable consumption segment | Yes |
 | `daily_consumption_by_segment.csv` | Daily aggregate totals for the three segments | No |
 | `monthly_consumption_by_segment.csv` | Monthly segment totals, averages, and shares | No |

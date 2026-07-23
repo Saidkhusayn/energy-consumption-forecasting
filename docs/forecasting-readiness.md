@@ -12,7 +12,7 @@ The feature-engineering stage is complete when `energy-analysis` creates these f
 - Unit: raw meter units; the physical meter unit has not been confirmed.
 - Prediction horizon: one day ahead.
 - Step 1 benchmark family: three fixed naive rules; no model is fitted.
-- Later trained-model family: linear regression or regularized linear regression.
+- Trained baseline model family: linear regression or regularized linear regression.
 - Split method: chronological only. Never randomly shuffle daily rows.
 - Date handling: use `date` to split and evaluate; do not pass the raw date string to the model.
 - Predictors: import `BASELINE_PREDICTOR_COLUMNS` for the baseline or `WEATHER_AUGMENTED_PREDICTOR_COLUMNS` for the temperature experiment. Do not infer predictors by selecting every numeric column.
@@ -30,8 +30,8 @@ baseline training table:
 
 The evaluator reads those stored columns directly. It does not refit the rules,
 select an alternative lag, optimize a rolling window, or add weather. These
-benchmarks establish a reproducible minimum that later trained models must
-improve on.
+benchmarks establish reproducible reference scores for the trained-model
+phases.
 
 ## Evaluation Command and Defaults
 
@@ -63,9 +63,10 @@ clean state, and refuses to write outputs when tracked or untracked changes are
 present. Its generated CSVs remain ignored; the populated Markdown report is
 reviewed and committed separately.
 
-The tracked report remains a pending template until the command is run against
-the approved local processed artifact. No private-data evaluation was run for
-the implementation change itself.
+The official naive evaluation has been completed and independently audited. The
+tracked report contains its measured split boundaries and metrics and records
+source commit `8c3a80eea8c983ae714110e0f99c5c7e24e9d05c` with a verified clean
+working tree.
 
 ## Chronological Evaluation Protocol
 
@@ -128,10 +129,9 @@ The full feature table also includes optional 2-, 3-, 30-, and 365-day lags plus
 
 The generic calendar, holiday, consumption-history, and reporting-history
 feature engineering was already complete before this EDA-driven addition. The
-temperature fields are candidate predictors only: no evaluation has yet shown
-that they improve out-of-sample accuracy. A later experiment must compare the
-same chronological splits, models, and metrics with and without the temperature
-features.
+temperature fields improve the retrospective development comparison under the
+same chronological windows. They remain research-only because the current
+export does not prove operational availability at the forecast issue time.
 
 `weather_augmented_training_dataset.csv` makes that comparison explicit. It
 contains the same date, target, and 33 baseline predictors plus the seven
@@ -152,19 +152,50 @@ calendar, holiday, reporting, quality, balance, payment, or weather feature.
 
 Lagged observed weather is included only as a retrospective, past-dated forecasting experiment. Its station/location and original source remain unconfirmed, and observed target-date weather is not a valid forecast-time input. Even the prior-day fields assume that the observation was finalized before the forecast issue cutoff; the current export has no observation-release timestamp with which to verify that operational assumption. Production same-day or future weather features require archived forecasts with explicit issue and valid times. Consumer segments require training-period-only recalculation before predictive use.
 
-## Interpretation and Next Modeling Step
+## Interpretation and Current Modeling Status
 
-This is a retrospective evaluation of a reconstructed target. Daily
-consumption is allocated evenly across `(previous_date, reading_date]` only
-after the later cumulative-reading endpoint is available. The source files do
-not provide ingestion or release timestamps, so this evaluation cannot prove
-that each historical target value was operationally available on its assigned
-calendar date.
+All evaluations remain retrospective evaluations of a reconstructed target.
+Daily consumption is allocated evenly across
+`(previous_date, reading_date]` only after the later cumulative-reading endpoint
+is available. The source files do not provide ingestion or release timestamps,
+so the historical evaluation cannot prove that each target value was
+operationally available on its assigned calendar date.
 
-The current project data ends in 2024, so no 2025 forecast accuracy can be
-reported without actual 2025 system consumption. Step 1 fits no trained model
-and performs no weather comparison. Its purpose is to establish naive reference
-scores. A later trained baseline should retain the same chronological discipline,
-fit preprocessing only on training history, and first compare linear and ridge
-regression against these naive scores. Any later baseline-versus-weather
-comparison must use identical eligible dates, splits, models, and metrics.
+The project has no verified 2025 actual system consumption, so no 2025 forecast
+accuracy can be reported. The separate naive experiment establishes reference
+scores for its three fixed rules.
+
+The modeling workflow now includes twelve complete monthly expanding-window
+development backtests, standardized Linear Regression and Ridge Regression
+baselines, a retrospective historical-weather comparison, controlled model
+selection, nested gradient-boosting evaluation, and next-day inference.
+Weather-free standardized Linear Regression remains the selected operational
+model. Historical-weather results remain research-only because forecast-time
+availability has not been established.
+
+The June-December 2024 holdout has already been opened. It is now a reused audit
+for later comparisons, not a fresh unseen test. New verified actual consumption
+is required for genuinely unseen performance evidence.
+
+## Modeling Handoff
+
+The baseline evaluation is implemented by `energy-train-baselines`. It uses
+twelve monthly expanding-window backtests, a final ordered 20% holdout,
+training-only preprocessing, and identical dates for weather-free and weather
+comparisons. See [modeling-methods.md](modeling-methods.md) for the complete
+contract. `energy-analysis` still performs preparation only and never trains a
+model implicitly.
+
+Controlled selection and final fitting are implemented by
+`energy-select-model`. Nested evaluation of the additional gradient-boosting
+family is implemented by `energy-train-stronger`. Its accepted winner or linear
+fallback becomes the artifact consumed by `energy-predict-next-day`. See
+[stronger-modeling.md](stronger-modeling.md).
+
+## Next-Day Inference
+
+`build_next_day_baseline_features` creates the weather-free predictor row for
+the day immediately after the latest completed daily record. It requires at
+least 30 complete history days and a complete statutory-holiday reference for
+the target year. A parity test verifies that this inference path produces the
+same values as the historical feature-building path for the same date.
