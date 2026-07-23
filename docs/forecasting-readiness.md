@@ -3,17 +3,115 @@
 The feature-engineering stage is complete when `energy-analysis` creates these files:
 
 - `daily_forecasting_features.csv` for feature review, diagnostics, and optional experiments.
-- `baseline_training_dataset.csv` for the first regression baseline.
+- `baseline_training_dataset.csv` for Step 1 naive evaluation and later baseline regression.
 - `weather_augmented_training_dataset.csv` for the controlled baseline-plus-weather comparison; it has headers and no rows when weather is unavailable.
 
 ## Prediction Contract
 
-- Target: `total_consumption_raw_unit`, a continuous daily system-consumption value.
+- Target: `total_consumption_raw_unit`, the continuous daily total for the whole system.
+- Unit: raw meter units; the physical meter unit has not been confirmed.
 - Prediction horizon: one day ahead.
-- Baseline model family: linear regression or regularized linear regression.
+- Step 1 benchmark family: three fixed naive rules; no model is fitted.
+- Trained baseline model family: linear regression or regularized linear regression.
 - Split method: chronological only. Never randomly shuffle daily rows.
 - Date handling: use `date` to split and evaluate; do not pass the raw date string to the model.
 - Predictors: import `BASELINE_PREDICTOR_COLUMNS` for the baseline or `WEATHER_AUGMENTED_PREDICTOR_COLUMNS` for the temperature experiment. Do not infer predictors by selecting every numeric column.
+
+## Step 1: Fixed Naive Baselines
+
+The first evaluation uses exactly three rules already represented in the
+baseline training table:
+
+| Rule | Forecast for target date D |
+|---|---|
+| `previous_day` | `consumption_lag_1`, the system total on D - 1 |
+| `previous_week` | `consumption_lag_7`, the system total on D - 7 |
+| `previous_7_day_mean` | `consumption_rolling_mean_7`, the complete mean from D - 7 through D - 1 |
+
+The evaluator reads those stored columns directly. It does not refit the rules,
+select an alternative lag, optimize a rolling window, or add weather. These
+benchmarks establish reproducible reference scores for the trained-model
+phases.
+
+## Evaluation Command and Defaults
+
+`energy-analysis` prepares forecasting artifacts but does not evaluate them.
+Run the separate command after preparation:
+
+```bash
+energy-evaluate-naive
+```
+
+Its defaults are:
+
+| Setting | Default |
+|---|---|
+| Input | `data/processed/baseline_training_dataset.csv` |
+| Predictions | `data/processed/naive_baseline_predictions.csv` |
+| Metrics | `data/processed/naive_baseline_metrics.csv` |
+| Split audit | `data/processed/naive_baseline_splits.csv` |
+| Tracked report | `docs/experiments/naive-baseline-evaluation.md` |
+
+The locations can be changed with `--input-file`, `--output-dir`, and
+`--experiment-report`. The command writes the prediction, metric, and split
+CSVs, then regenerates the Markdown report from the same in-memory evaluation
+artifacts so its ranges, counts, and metrics agree with the CSVs.
+
+The official private-data experiment must use a committed implementation and a
+clean working tree. The command records the full source commit and verified
+clean state, and refuses to write outputs when tracked or untracked changes are
+present. Its generated CSVs remain ignored; the populated Markdown report is
+reviewed and committed separately.
+
+The official naive evaluation has been completed and independently audited. The
+tracked report contains its measured split boundaries and metrics and records
+source commit `8c3a80eea8c983ae714110e0f99c5c7e24e9d05c` with a verified clean
+working tree.
+
+## Chronological Evaluation Protocol
+
+Let N be the number of validated, consecutive eligible rows in the input table.
+The first `floor(N * 0.80)` rows are the development period; the remaining rows
+are the final holdout. The holdout is not used to choose, revise, or compare the
+rules during development.
+
+Within the development period:
+
+1. The first 365 rows form the initial training history.
+2. All remaining development rows are divided into four consecutive,
+   near-equal validation blocks.
+3. Fold 1 trains on the initial history and validates on the first block.
+4. Each later fold expands training through all preceding validation dates and
+   validates on the next block.
+5. After the four validation folds are summarized, the unchanged rules are
+   evaluated once on the untouched final holdout.
+
+The naive rules do not estimate parameters from their training windows, but the
+same split structure is recorded so their validation and holdout results can be
+compared fairly with later models. No row is shuffled, and every validation or
+holdout prediction comes from its already shifted lag or rolling feature.
+
+This implements Sardor's seasonal-window guidance as deterministic
+chronological walk-forward validation, not random seasonal sampling. The
+holdout evaluation is rolling one day ahead: once an earlier holdout target has
+become historical, the stored lag columns may use it for a later holdout date.
+It is not a fixed-origin recursive forecast for the whole holdout.
+
+## Evaluation Metrics
+
+For actual value A and prediction P, the row error is `P - A`.
+
+- MAE is the mean of `abs(P - A)` over every row in the metric scope.
+- RMSE is the square root of the mean of `(P - A) ** 2` over every row in the
+  metric scope.
+- MAPE is `100 * mean(abs(P - A) / abs(A))` over rows where A is not zero.
+
+Zero actual values remain valid observations for MAE and RMSE. They are excluded
+only from MAPE because percentage error has no defined zero denominator. Every
+metric record reports `mape_rows_used` and
+`mape_zero_actual_rows_excluded`. If a scope contains no nonzero actual values,
+`mape_percent` is missing (`NaN`), not infinity, zero, or an epsilon-adjusted
+estimate.
 
 ## Baseline Feature Groups
 
@@ -48,7 +146,36 @@ comparison.
 - Consumer segments calculated from the full observation period
 - Same-day observed weather
 
+The Step 1 naive evaluation is narrower still: it uses only `date`, the target,
+and the three fixed past-target columns listed above. It does not use any
+calendar, holiday, reporting, quality, balance, payment, or weather feature.
+
 Lagged observed weather is included only as a retrospective, past-dated forecasting experiment. Its station/location and original source remain unconfirmed, and observed target-date weather is not a valid forecast-time input. Even the prior-day fields assume that the observation was finalized before the forecast issue cutoff; the current export has no observation-release timestamp with which to verify that operational assumption. Production same-day or future weather features require archived forecasts with explicit issue and valid times. Consumer segments require training-period-only recalculation before predictive use.
+
+## Interpretation and Current Modeling Status
+
+All evaluations remain retrospective evaluations of a reconstructed target.
+Daily consumption is allocated evenly across
+`(previous_date, reading_date]` only after the later cumulative-reading endpoint
+is available. The source files do not provide ingestion or release timestamps,
+so the historical evaluation cannot prove that each target value was
+operationally available on its assigned calendar date.
+
+The project has no verified 2025 actual system consumption, so no 2025 forecast
+accuracy can be reported. The separate naive experiment establishes reference
+scores for its three fixed rules.
+
+The modeling workflow now includes twelve complete monthly expanding-window
+development backtests, standardized Linear Regression and Ridge Regression
+baselines, a retrospective historical-weather comparison, controlled model
+selection, nested gradient-boosting evaluation, and next-day inference.
+Weather-free standardized Linear Regression remains the selected operational
+model. Historical-weather results remain research-only because forecast-time
+availability has not been established.
+
+The June-December 2024 holdout has already been opened. It is now a reused audit
+for later comparisons, not a fresh unseen test. New verified actual consumption
+is required for genuinely unseen performance evidence.
 
 ## Modeling Handoff
 
