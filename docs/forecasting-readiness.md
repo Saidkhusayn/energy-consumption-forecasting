@@ -113,6 +113,39 @@ metric record reports `mape_rows_used` and
 `mape_percent` is missing (`NaN`), not infinity, zero, or an epsilon-adjusted
 estimate.
 
+## Next-Horizon Workflow: Weekly Fixed Baselines
+
+Phase W1 implements `energy-evaluate-weekly` as a separate next-horizon
+workflow. It builds one eligible row per forecast origin from the complete
+`daily_forecasting_features.csv` timeline. The target is
+`target_7_day_total_raw_unit`, the total system consumption over the seven
+calendar days immediately after the origin.
+
+The weekly evaluator compares only three fixed historical rules:
+
+- the total over the seven days ending on the forecast origin;
+- the total from 14 through 8 days before the target starts;
+- the mean of four non-overlapping seven-day totals before the target starts.
+
+The first `floor(N * 0.80)` eligible origins form development, and the remainder
+form the reused historical audit. The final twelve qualifying complete
+development months are seasonal backtests. Before every test window, the six
+immediately preceding origins are embargoed because their seven-day targets
+extend beyond the test boundary. Consequently, the last included training
+target ends no later than the first test forecast origin. The reused historical
+audit uses the same six-origin embargo.
+
+Adjacent origins have overlapping seven-day targets, so their errors are
+correlated. MAE, RMSE, zero-safe MAPE, and WAPE with explicit all-zero
+denominator rejection are reported for each monthly window and for pooled
+seasonal and reused-audit scopes. Full definitions and generated schemas are in
+[weekly-forecasting.md](weekly-forecasting.md).
+
+The implementation is ready for synthetic verification, but no official
+private-data weekly results have been generated or recorded. A future official
+run must use committed code and a Git-verified clean working tree. Phase W1
+does not include a trained weekly model or weather comparison.
+
 ## Baseline Feature Groups
 
 | Group | What it captures |

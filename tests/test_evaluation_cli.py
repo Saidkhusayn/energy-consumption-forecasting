@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from energy_analysis import evaluation_cli
+from energy_analysis import evaluation_cli, provenance
 from energy_analysis.evaluation import (
     METRIC_COLUMNS,
     METRICS_FILENAME,
@@ -73,7 +73,7 @@ def test_main_writes_csvs_and_report_from_synthetic_input(
         stdout = SYNTHETIC_GIT_COMMIT + "\n" if command[-1] == "HEAD" else ""
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
 
-    monkeypatch.setattr(evaluation_cli.subprocess, "run", clean_git_run)
+    monkeypatch.setattr(provenance.subprocess, "run", clean_git_run)
 
     evaluation_cli.main(
         [
@@ -231,7 +231,7 @@ def test_main_rejects_dirty_working_tree_before_any_outputs(
         )
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
 
-    monkeypatch.setattr(evaluation_cli.subprocess, "run", dirty_git_run)
+    monkeypatch.setattr(provenance.subprocess, "run", dirty_git_run)
 
     with pytest.raises(RuntimeError, match="requires a clean working tree"):
         evaluation_cli.main(
@@ -284,7 +284,7 @@ def test_main_reports_git_status_failure_before_any_outputs(
             )
         raise subprocess.CalledProcessError(128, command)
 
-    monkeypatch.setattr(evaluation_cli.subprocess, "run", failing_status_run)
+    monkeypatch.setattr(provenance.subprocess, "run", failing_status_run)
 
     with pytest.raises(
         RuntimeError,
@@ -324,7 +324,7 @@ def test_get_current_git_commit_reports_subprocess_failures(
     def fail_run(*args: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
         raise subprocess_error
 
-    monkeypatch.setattr(evaluation_cli.subprocess, "run", fail_run)
+    monkeypatch.setattr(provenance.subprocess, "run", fail_run)
 
     with pytest.raises(
         RuntimeError,
@@ -356,7 +356,7 @@ def test_get_current_git_commit_rejects_malformed_output(
             stderr="",
         )
 
-    monkeypatch.setattr(evaluation_cli.subprocess, "run", malformed_run)
+    monkeypatch.setattr(provenance.subprocess, "run", malformed_run)
 
     with pytest.raises(
         RuntimeError,

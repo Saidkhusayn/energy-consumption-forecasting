@@ -14,6 +14,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - Leakage-safe calendar, holiday, lag, rolling, trend, and optional observed-weather-history features for forecasting
 - A complete-row baseline training table with an explicit predictor contract
 - A separate chronological evaluation command for three fixed one-day-ahead naive baselines
+- A separate fixed-baseline evaluator for rolling next-seven-calendar-day totals
 - Rolling-origin evaluation of persistence, linear, and ridge regression baselines
 - Development-only comparison with histogram gradient boosting and explicit model selection
 - Nested chronological tuning of a small-data gradient-boosting challenger with strict linear fallback
@@ -40,6 +41,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   |-- data-dictionary.md
 |   |-- forecasting-readiness.md
 |   |-- modeling-methods.md
+|   |-- weekly-forecasting.md
 |   |-- stronger-modeling.md
 |   `-- operational-forecasting.md
 |-- notebooks/
@@ -181,6 +183,28 @@ The tracked report identifies commit
 `8c3a80eea8c983ae714110e0f99c5c7e24e9d05c` as the implementation that
 produced the measured results. Its generated CSVs remain ignored.
 
+## Weekly Baseline Evaluation
+
+Phase W1 implements a separate evaluator for the rolling total system
+consumption over the next seven calendar days:
+
+```bash
+energy-evaluate-weekly
+```
+
+The three fixed rules use the immediately previous seven-day total, the total
+from days 14 through 8 before the target starts, and the mean of four
+non-overlapping prior seven-day totals. Evaluation uses a chronological 80/20
+division, twelve complete development months, and a six-origin embargo that
+prevents training targets from extending past each test boundary. See
+[docs/weekly-forecasting.md](docs/weekly-forecasting.md) for the exact target,
+split, metric, and output contracts.
+
+The evaluator is implemented, but official private-data weekly results have not
+yet been generated or recorded. The future official run must use a committed
+implementation and a clean working tree. Its generated weekly CSVs remain
+ignored.
+
 ## Trained Modeling and Operational Forecasting
 
 ### Baseline Model Evaluation
@@ -278,6 +302,9 @@ python -m pytest
 
 # Evaluate the fixed naive baselines after preparing processed data
 energy-evaluate-naive
+
+# Evaluate rolling seven-day-total fixed baselines from a clean committed tree
+energy-evaluate-weekly
 
 # Run chronological baseline model evaluation
 energy-train-baselines

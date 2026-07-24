@@ -17,6 +17,10 @@ Before editing:
 - `src/energy_analysis/consumption.py`: cumulative-reading interval logic and system aggregation.
 - `src/energy_analysis/features.py`: calendar, anomaly, and stable consumer-segment features.
 - `src/energy_analysis/forecasting.py`: past-only features, explicit baseline predictors, and training-table preparation.
+- `src/energy_analysis/weekly_forecasting.py`: rolling seven-day target construction and fixed historical weekly baselines.
+- `src/energy_analysis/weekly_evaluation.py`: embargoed monthly weekly-baseline evaluation, metrics, and reports.
+- `src/energy_analysis/weekly_evaluation_cli.py`: weekly evaluation entry point, installed as `energy-evaluate-weekly`.
+- `src/energy_analysis/provenance.py`: shared clean-tree and source-commit verification for official evaluation commands.
 - `src/energy_analysis/modeling.py`: chronological backtests, baseline regressors, metrics, and evaluation artifacts.
 - `src/energy_analysis/model_reporting.py`: local presentation summaries, tables, and figures from model artifacts.
 - `src/energy_analysis/modeling_cli.py`: the supported model-evaluation entry point, installed as `energy-train-baselines`.
@@ -68,6 +72,9 @@ Before editing:
 - Holiday baselines use the median of the same weekday one to four weeks before and after the event, excluding warm-up and all holiday-centered windows.
 - Holiday events require at least four control days. Low meter-reading coverage is retained and reported because it may be part of the holiday operating pattern.
 - Model validation must split chronologically; never randomly shuffle daily time-series rows.
+- Weekly evaluation predicts the total for the seven days after each forecast origin and uses only completed history for its fixed baseline rules.
+- Weekly test windows embargo the six preceding origins so no included training target ends after the first test origin.
+- The default weekly 20% period is a reused historical audit, not a fresh unseen test.
 - Baseline modeling reserves the final 20% by ordered rows and uses twelve complete monthly expanding-window backtests in the development period.
 - Fit scalers and models on training rows only. Target-day observed weather is never a model predictor.
 - Baseline models are previous-day persistence, previous-week persistence, standardized linear regression, and standardized ridge regression with predeclared `alpha=1.0`.

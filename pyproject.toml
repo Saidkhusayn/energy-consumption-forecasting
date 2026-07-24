@@ -19,6 +19,7 @@ dependencies = [
 [project.scripts]
 energy-analysis = "energy_analysis.cli:main"
 energy-evaluate-naive = "energy_analysis.evaluation_cli:main"
+energy-evaluate-weekly = "energy_analysis.weekly_evaluation_cli:main"
 energy-train-baselines = "energy_analysis.modeling_cli:main"
 energy-select-model = "energy_analysis.model_selection_cli:main"
 energy-train-stronger = "energy_analysis.stronger_modeling_cli:main"

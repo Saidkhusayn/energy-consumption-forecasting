@@ -25,6 +25,12 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `naive_baseline_predictions.csv` | Row-level predictions and errors for the three fixed naive rules | No |
 | `naive_baseline_metrics.csv` | Per-fold, combined-validation, and final-holdout MAE, RMSE, and MAPE | No |
 | `naive_baseline_splits.csv` | Auditable dates and row counts for development, expanding folds, and final holdout | No |
+| `weekly_forecasting_dataset.csv` | Eligible rolling seven-day targets and three fixed historical baseline predictions | No |
+| `weekly_baseline_evaluation_windows.csv` | Weekly training, six-origin embargo, seasonal-test, and reused-audit boundaries | No |
+| `weekly_baseline_predictions.csv` | Row-level weekly actuals, fixed-baseline predictions, and errors | No |
+| `weekly_baseline_fold_metrics.csv` | MAE, RMSE, MAPE, and WAPE for each weekly evaluation window and rule | No |
+| `weekly_baseline_summary_metrics.csv` | Pooled seasonal-backtest and reused-audit metrics for each weekly rule | No |
+| `weekly_baseline_run_manifest.csv` | Weekly target, horizon, split, embargo, and eligible-origin settings | No |
 | `modeling_evaluation_windows.csv` | Exact chronological training and evaluation date boundaries | No |
 | `modeling_predictions.csv` | Per-date actuals, predictions, and errors by window and model | No |
 | `modeling_fold_metrics.csv` | Metrics for every model and monthly/holdout window | No |
@@ -182,6 +188,116 @@ the final holdout contains the remainder. Expanding validation starts with 365
 development rows and uses four consecutive, near-equal validation blocks. The
 split file records the repeated expanding training windows intentionally; its
 row counts therefore are descriptions of each fold, not disjoint totals to sum.
+
+## Weekly Baseline Evaluation Outputs
+
+`energy-evaluate-weekly` derives an eligible rolling seven-day dataset from
+`daily_forecasting_features.csv` and writes the six files below. These outputs
+contain system totals only and no consumer identifiers. Official private-data
+weekly results have not yet been generated.
+
+### `weekly_forecasting_dataset.csv`
+
+| Column | Meaning |
+|---|---|
+| `forecast_origin_date` | Latest completed daily record when the rolling weekly forecast is issued |
+| `target_start_date` | First target date, one day after the forecast origin |
+| `target_end_date` | Seventh and final target date, seven days after the forecast origin |
+| `target_7_day_total_raw_unit` | Actual total system consumption from target start through target end |
+| `previous_7_day_total_raw_unit` | Fixed prediction using the seven days ending on the origin |
+| `previous_14_to_8_day_total_raw_unit` | Fixed prediction using target start minus 14 through target start minus 8 |
+| `previous_4_week_mean_total_raw_unit` | Mean of the four non-overlapping seven-day totals immediately before target start |
+
+### `weekly_baseline_evaluation_windows.csv`
+
+| Column | Meaning |
+|---|---|
+| `window` | Monthly backtest identifier or `reused_historical_audit` |
+| `evaluation_scope` | `seasonal_backtest` or `reused_historical_audit` |
+| `train_start_origin` | First included training forecast origin |
+| `train_end_origin` | Last included training forecast origin |
+| `last_training_target_end` | Target end associated with the last included training origin |
+| `embargo_start_origin` | First of the six excluded origins before the test window |
+| `embargo_end_origin` | Last of the six excluded origins before the test window |
+| `test_start_origin` | First evaluated forecast origin |
+| `test_end_origin` | Last evaluated forecast origin |
+| `training_rows` | Included training-origin count after the embargo |
+| `embargo_rows` | Excluded origin count; six for the seven-day horizon |
+| `test_rows` | Evaluated origin count |
+
+### `weekly_baseline_predictions.csv`
+
+| Column | Meaning |
+|---|---|
+| `window` | Evaluation-window identifier |
+| `evaluation_scope` | `seasonal_backtest` or `reused_historical_audit` |
+| `baseline_rule` | One of the three fixed weekly rule names |
+| `forecast_origin_date` | Latest completed daily record available to the rule |
+| `target_start_date` | First date included in the seven-day target |
+| `target_end_date` | Last date included in the seven-day target |
+| `actual_7_day_total_raw_unit` | Observed seven-day system total |
+| `predicted_7_day_total_raw_unit` | Stored fixed-rule prediction |
+| `error_raw_unit` | Prediction minus actual |
+| `absolute_error_raw_unit` | Absolute value of the signed error |
+| `squared_error_raw_unit_squared` | Square of the signed error |
+| `absolute_percentage_error_percent` | Absolute percentage error; missing when actual is zero |
+| `mape_eligible` | True when the actual is nonzero and usable for MAPE |
+
+### `weekly_baseline_fold_metrics.csv`
+
+| Column | Meaning |
+|---|---|
+| `window` | Single monthly or reused-audit window |
+| `evaluation_scope` | `seasonal_backtest` or `reused_historical_audit` |
+| `baseline_rule` | Fixed weekly rule summarized by the row |
+| `evaluation_start_origin` | First evaluated origin in the window |
+| `evaluation_end_origin` | Last evaluated origin in the window |
+| `rows_evaluated` | Prediction rows used by MAE, RMSE, and WAPE |
+| `mae_raw_unit` | Mean absolute error in raw meter units |
+| `rmse_raw_unit` | Root mean squared error in raw meter units |
+| `mape_percent` | Mean absolute percentage error over nonzero actuals |
+| `wape_percent` | Total absolute error divided by total absolute actual consumption |
+| `mape_rows_used` | Nonzero-actual rows used for MAPE |
+| `mape_zero_actual_rows_excluded` | Zero-actual rows excluded only from MAPE |
+
+### `weekly_baseline_summary_metrics.csv`
+
+| Column | Meaning |
+|---|---|
+| `evaluation_scope` | Pooled `seasonal_backtest` or `reused_historical_audit` |
+| `baseline_rule` | Fixed weekly rule summarized by the row |
+| `windows_evaluated` | Distinct evaluation windows pooled into the row |
+| `evaluation_start_origin` | First evaluated origin in the scope |
+| `evaluation_end_origin` | Last evaluated origin in the scope |
+| `rows_evaluated` | Prediction rows pooled into the metrics |
+| `mae_raw_unit` | Pooled mean absolute error |
+| `rmse_raw_unit` | Pooled root mean squared error |
+| `mape_percent` | Pooled mean absolute percentage error over nonzero actuals |
+| `wape_percent` | Pooled weighted absolute percentage error |
+| `mape_rows_used` | Nonzero-actual rows used for MAPE |
+| `mape_zero_actual_rows_excluded` | Zero-actual rows excluded only from MAPE |
+
+### `weekly_baseline_run_manifest.csv`
+
+| Column | Meaning |
+|---|---|
+| `target` | `target_7_day_total_raw_unit` |
+| `prediction_horizon_days` | Seven calendar days |
+| `forecast_mode` | `rolling_next_7_day_total` |
+| `overlapping_targets` | True because adjacent origins share six target dates |
+| `development_rows` | Ordered origins assigned to development |
+| `reused_audit_rows` | Ordered origins assigned to the reused historical audit |
+| `seasonal_backtests` | Number of selected complete development months |
+| `minimum_training_origins` | Minimum included history after applying the embargo |
+| `embargo_rows` | Six excluded origins before every test window |
+| `eligible_start_origin` | First eligible forecast origin |
+| `eligible_end_origin` | Last eligible forecast origin |
+| `reused_audit_start_origin` | First origin in the reused historical audit |
+| `reused_audit_end_origin` | Last origin in the reused historical audit |
+
+MAPE excludes only zero actual targets and reports the exclusion counts. WAPE
+uses every evaluated row and is undefined when the sum of absolute actual
+targets is zero; such a metric scope is rejected rather than epsilon-adjusted.
 
 ## Weather Fields
 
