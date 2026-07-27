@@ -14,6 +14,7 @@ dependencies = [
     "numpy>=1.26",
     "pandas>=2.2",
     "scikit-learn>=1.6,<2",
+    "statsmodels>=0.14.6,<0.15",
 ]
 
 [project.scripts]
@@ -24,6 +25,7 @@ energy-train-baselines = "energy_analysis.modeling_cli:main"
 energy-select-model = "energy_analysis.model_selection_cli:main"
 energy-train-stronger = "energy_analysis.stronger_modeling_cli:main"
 energy-predict-next-day = "energy_analysis.prediction_cli:main"
+energy-evaluate-classical = "energy_analysis.classical_forecasting_cli:main"
 
 [project.optional-dependencies]
 dev = [

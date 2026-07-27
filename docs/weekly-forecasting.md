@@ -4,7 +4,11 @@ Phase W1 evaluates fixed baselines for the rolling total system consumption
 over the next seven calendar days. It is separate from the existing one-day
 naive evaluation and from the trained daily-model workflow.
 
-Official private-data weekly results have not yet been generated or recorded.
+The official Phase W1 weekly baseline evaluation is complete and recorded in
+the [verified weekly experiment report](experiments/weekly-baseline-evaluation.md).
+Previous Seven-Day Total was the strongest fixed baseline in both the
+development and reused historical audit scopes. Phase W1 contains no trained
+weekly model.
 
 ## Prediction Contract
 
@@ -89,8 +93,7 @@ overprediction; negative values indicate underprediction.
 
 ## Command and Generated Outputs
 
-After the implementation is committed and the working tree is clean, the
-future official command is:
+The supported evaluation command is:
 
 ```bash
 energy-evaluate-weekly
@@ -109,8 +112,9 @@ these ignored generated files under `data/processed/`:
 The command also writes
 `docs/experiments/weekly-baseline-evaluation.md` from the same in-memory
 artifacts. The official run requires a clean working tree and records the full
-source commit and Git-verified clean state. The populated report is reviewed
-and committed separately; it is not created during Phase W1 implementation.
+source commit and Git-verified clean state. The populated, independently
+verified report is recorded at that path. Future official reruns retain the
+same provenance requirement.
 
 ## Phase W1 Scope and Limitations
 

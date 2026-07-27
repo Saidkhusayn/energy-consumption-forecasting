@@ -94,6 +94,26 @@ observations. It remains retrospective research until the source, station, and
 observation release timing are confirmed. No target-day realized weather is a
 model predictor.
 
+## Classical Multi-Horizon Evaluation
+
+The classical workflow predicts the individual daily system total on D + h for
+horizons 1, 3, 6, 7, 14, 30, and 60 days. It is distinct from the weekly Phase
+W1 target, which is one cumulative total over D + 1 through D + 7.
+
+Forecast origins are chronological calendar month ends. Training ends on D,
+and every model creates a complete 60-step path before actual targets are
+joined. A development origin is eligible only when its D + 60 target remains
+within development and before the reused historical audit. All models use the
+same origins and horizons.
+
+The fixed research specifications are previous-day persistence, repeated
+weekly seasonal persistence, ARIMA `(2, 1, 2)`, and weekly SARIMA with
+nonseasonal order `(1, 1, 1)` and seasonal order `(1, 0, 1, 7)`. There is no
+order search, tuning, weather input, or exogenous regressor. Results include
+MAE, RMSE, zero-safe MAPE, WAPE, mean error, and R-squared. Full definitions are
+in
+[classical-multi-horizon-forecasting.md](classical-multi-horizon-forecasting.md).
+
 ## Spike and Drop Candidates
 
 The detector uses a centered 29-day rolling median. Deviation is divided by `1.4826 * rolling MAD`, where MAD is the rolling median absolute deviation. Scores of at least `4.5` are spikes and scores of at most `-4.5` are drops.

@@ -193,8 +193,11 @@ row counts therefore are descriptions of each fold, not disjoint totals to sum.
 
 `energy-evaluate-weekly` derives an eligible rolling seven-day dataset from
 `daily_forecasting_features.csv` and writes the six files below. These outputs
-contain system totals only and no consumer identifiers. Official private-data
-weekly results have not yet been generated.
+contain system totals only and no consumer identifiers. The official Phase W1
+evaluation is complete and recorded in the
+[verified weekly experiment report](experiments/weekly-baseline-evaluation.md).
+Previous Seven-Day Total was the strongest fixed baseline in both development
+and reused historical audit scopes. Phase W1 contains no trained weekly model.
 
 ### `weekly_forecasting_dataset.csv`
 

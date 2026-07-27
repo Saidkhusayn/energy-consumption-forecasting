@@ -20,6 +20,9 @@ Before editing:
 - `src/energy_analysis/weekly_forecasting.py`: rolling seven-day target construction and fixed historical weekly baselines.
 - `src/energy_analysis/weekly_evaluation.py`: embargoed monthly weekly-baseline evaluation, metrics, and reports.
 - `src/energy_analysis/weekly_evaluation_cli.py`: weekly evaluation entry point, installed as `energy-evaluate-weekly`.
+- `src/energy_analysis/classical_forecasting.py`: fixed persistence, ARIMA, and SARIMA evaluation for direct daily horizons.
+- `src/energy_analysis/classical_forecasting_reporting.py`: classical horizon summaries, 60-day trajectory figures, and experiment reports.
+- `src/energy_analysis/classical_forecasting_cli.py`: classical evaluation entry point, installed as `energy-evaluate-classical`.
 - `src/energy_analysis/provenance.py`: shared clean-tree and source-commit verification for official evaluation commands.
 - `src/energy_analysis/modeling.py`: chronological backtests, baseline regressors, metrics, and evaluation artifacts.
 - `src/energy_analysis/model_reporting.py`: local presentation summaries, tables, and figures from model artifacts.
@@ -75,6 +78,13 @@ Before editing:
 - Weekly evaluation predicts the total for the seven days after each forecast origin and uses only completed history for its fixed baseline rules.
 - Weekly test windows embargo the six preceding origins so no included training target ends after the first test origin.
 - The default weekly 20% period is a reused historical audit, not a fresh unseen test.
+- Classical multi-horizon evaluation predicts the direct daily target on D + h for horizons 1, 3, 6, 7, 14, 30, and 60; it is not the cumulative weekly target.
+- Classical training ends on forecast origin D, full 60-step paths are generated before actuals are joined, and development D + 60 targets must remain before the reused-audit boundary.
+- Classical specifications are fixed ARIMA `(2, 1, 2)` with
+  `seasonal_order=(0, 0, 0, 0)` and weekly SARIMA `(1, 1, 1)` with
+  `seasonal_order=(1, 0, 1, 7)`. Both use `trend=None`,
+  `enforce_stationarity=False`, and `enforce_invertibility=False`, with no
+  order search or exogenous regressors.
 - Baseline modeling reserves the final 20% by ordered rows and uses twelve complete monthly expanding-window backtests in the development period.
 - Fit scalers and models on training rows only. Target-day observed weather is never a model predictor.
 - Baseline models are previous-day persistence, previous-week persistence, standardized linear regression, and standardized ridge regression with predeclared `alpha=1.0`.
@@ -109,6 +119,7 @@ source .venv/bin/activate
 python -m pytest -q
 python -m compileall -q src tests
 energy-analysis
+energy-evaluate-classical
 energy-train-baselines
 energy-select-model
 energy-train-stronger

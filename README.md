@@ -15,6 +15,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - A complete-row baseline training table with an explicit predictor contract
 - A separate chronological evaluation command for three fixed one-day-ahead naive baselines
 - A separate fixed-baseline evaluator for rolling next-seven-calendar-day totals
+- Fixed classical ARIMA/SARIMA and persistence evaluation at seven direct daily horizons
 - Rolling-origin evaluation of persistence, linear, and ridge regression baselines
 - Development-only comparison with histogram gradient boosting and explicit model selection
 - Nested chronological tuning of a small-data gradient-boosting challenger with strict linear fallback
@@ -36,8 +37,11 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   `-- reference/           # Reviewed public reference tables; tracked in Git
 |-- docs/
 |   |-- experiments/
-|   |   `-- naive-baseline-evaluation.md
+|   |   |-- naive-baseline-evaluation.md
+|   |   |-- weekly-baseline-evaluation.md
+|   |   `-- classical-multi-horizon-evaluation.md
 |   |-- analysis-methods.md
+|   |-- classical-multi-horizon-forecasting.md
 |   |-- data-dictionary.md
 |   |-- forecasting-readiness.md
 |   |-- modeling-methods.md
@@ -200,10 +204,36 @@ prevents training targets from extending past each test boundary. See
 [docs/weekly-forecasting.md](docs/weekly-forecasting.md) for the exact target,
 split, metric, and output contracts.
 
-The evaluator is implemented, but official private-data weekly results have not
-yet been generated or recorded. The future official run must use a committed
-implementation and a clean working tree. Its generated weekly CSVs remain
-ignored.
+The official private-data weekly evaluation has been completed from a committed
+implementation and a Git-verified clean working tree. Its tracked
+[experiment report](docs/experiments/weekly-baseline-evaluation.md) records the
+measured origins, windows, and metrics. Detailed weekly CSVs remain local and
+ignored. Phase W1 still contains no trained weekly model or weather comparison.
+
+## Classical Multi-Horizon Evaluation
+
+The classical evaluator compares previous-day persistence, repeated weekly
+persistence, fixed ARIMA, and fixed weekly SARIMA for direct daily targets at
+1, 3, 6, 7, 14, 30, and 60 days:
+
+```bash
+energy-evaluate-classical
+```
+
+Each model fits through forecast origin D and creates a complete 60-day path;
+the prediction for horizon h is the daily system total on D + h. This is
+separate from the cumulative next-seven-day weekly target. Development origins
+must keep their D + 60 targets before the reused-audit boundary, and all models
+use identical chronological month-end origins.
+
+The implementation is tested with synthetic data. No official private-data
+classical results have been generated or recorded. The future official run
+requires a committed implementation and clean working tree. Its detailed
+classical CSVs remain local and ignored; privacy-safe figures and the populated
+experiment report can be reviewed separately under the repository's reporting
+conventions. See
+[docs/classical-multi-horizon-forecasting.md](docs/classical-multi-horizon-forecasting.md)
+for the fixed model, origin, metric, output, and limitation contracts.
 
 ## Trained Modeling and Operational Forecasting
 
@@ -305,6 +335,9 @@ energy-evaluate-naive
 
 # Evaluate rolling seven-day-total fixed baselines from a clean committed tree
 energy-evaluate-weekly
+
+# Evaluate fixed classical models at direct daily horizons
+energy-evaluate-classical
 
 # Run chronological baseline model evaluation
 energy-train-baselines

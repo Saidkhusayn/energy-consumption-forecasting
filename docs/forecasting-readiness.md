@@ -141,10 +141,36 @@ denominator rejection are reported for each monthly window and for pooled
 seasonal and reused-audit scopes. Full definitions and generated schemas are in
 [weekly-forecasting.md](weekly-forecasting.md).
 
-The implementation is ready for synthetic verification, but no official
-private-data weekly results have been generated or recorded. A future official
-run must use committed code and a Git-verified clean working tree. Phase W1
-does not include a trained weekly model or weather comparison.
+The official private-data weekly evaluation has been completed from committed
+code with a Git-verified clean working tree. The tracked
+[weekly experiment report](experiments/weekly-baseline-evaluation.md) records
+the measured origins, windows, and metrics. Phase W1 does not include a trained
+weekly model or weather comparison.
+
+## Direct Multi-Horizon Classical Workflow
+
+`energy-evaluate-classical` evaluates direct daily targets at D + 1, D + 3,
+D + 6, D + 7, D + 14, D + 30, and D + 60. Each target is the daily system
+total on that exact future date. It is not the cumulative next-seven-day total
+used by the weekly workflow.
+
+The evaluator uses chronological month-end origins. Training ends on origin D,
+and persistence, ARIMA, and SARIMA produce a full 60-day path without receiving
+future actual values. Development origins are permitted only when D + 60
+remains before the reused-audit boundary. The final twelve qualifying
+development origins and every qualifying reused-audit month end are evaluated
+on identical model/horizon dates.
+
+ARIMA `(2, 1, 2)` and weekly SARIMA `(1, 1, 1) x (1, 0, 1, 7)` are fixed
+research specifications with no search or tuning. They are compared with
+constant previous-day persistence and repeated weekly seasonal persistence.
+Metrics include MAE, RMSE, zero-safe MAPE, WAPE, mean error, and R-squared.
+
+The implementation is tested with synthetic data, but no official private-data
+results have been generated or recorded. The reused historical audit is not a
+fresh unseen test, and the workflow creates no verified 2025 accuracy claim.
+See
+[classical-multi-horizon-forecasting.md](classical-multi-horizon-forecasting.md).
 
 ## Baseline Feature Groups
 

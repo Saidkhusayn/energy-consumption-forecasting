@@ -53,3 +53,4 @@ data/*.csv
 *.log
 tmp/
 temp/
+reports/generated/classical-multi-horizon/*.csv
