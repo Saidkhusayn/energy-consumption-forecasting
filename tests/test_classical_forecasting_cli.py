@@ -458,7 +458,7 @@ def test_main_runs_real_pipeline_using_only_temporary_synthetic_data(
     assert "reused historical audit is not a fresh unseen test" in report
 
 
-def test_pyproject_declares_exact_eight_command_contract() -> None:
+def test_pyproject_declares_exact_nine_command_contract() -> None:
     project = tomllib.loads(
         (PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     )
@@ -473,6 +473,9 @@ def test_pyproject_declares_exact_eight_command_contract() -> None:
         "energy-predict-next-day": "energy_analysis.prediction_cli:main",
         "energy-evaluate-classical": (
             "energy_analysis.classical_forecasting_cli:main"
+        ),
+        "energy-evaluate-groups": (
+            "energy_analysis.group_forecasting_cli:main"
         ),
     }
 

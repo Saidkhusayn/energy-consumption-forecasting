@@ -16,6 +16,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - A separate chronological evaluation command for three fixed one-day-ahead naive baselines
 - A separate fixed-baseline evaluator for rolling next-seven-calendar-day totals
 - Fixed classical ARIMA/SARIMA and persistence evaluation at seven direct daily horizons
+- A retrospective fixed-segment forecasting experiment for system and Low/Medium/High use targets
 - Rolling-origin evaluation of persistence, linear, and ridge regression baselines
 - Development-only comparison with histogram gradient boosting and explicit model selection
 - Nested chronological tuning of a small-data gradient-boosting challenger with strict linear fallback
@@ -39,11 +40,13 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   |-- experiments/
 |   |   |-- naive-baseline-evaluation.md
 |   |   |-- weekly-baseline-evaluation.md
-|   |   `-- classical-multi-horizon-evaluation.md
+|   |   |-- classical-multi-horizon-evaluation.md
+|   |   `-- group-forecasting-evaluation.md
 |   |-- analysis-methods.md
 |   |-- classical-multi-horizon-forecasting.md
 |   |-- data-dictionary.md
 |   |-- forecasting-readiness.md
+|   |-- group-forecasting.md
 |   |-- modeling-methods.md
 |   |-- weekly-forecasting.md
 |   |-- stronger-modeling.md
@@ -235,6 +238,34 @@ conventions. See
 [docs/classical-multi-horizon-forecasting.md](docs/classical-multi-horizon-forecasting.md)
 for the fixed model, origin, metric, output, and limitation contracts.
 
+## Retrospective Fixed-Segment Forecasting
+
+Phase A evaluates separate one-day-ahead aggregate series for Whole system, Low
+use, Medium use, and High use:
+
+```bash
+energy-evaluate-groups
+```
+
+This is a **retrospective fixed-segment forecasting experiment**. It compares
+Previous-Day Persistence, standardized Linear Regression, and standardized
+Ridge Regression on the same chronological 80/20 split and twelve complete
+monthly development windows. Each series uses the same dedicated 19-predictor
+calendar and past-consumption contract. Selections use pooled development MAE
+only: persistence is retained when it is lowest; otherwise Linear is preferred
+when Linear and Ridge are within 0.5%.
+
+The final comparison uses identical dates for the selected direct-system
+forecast and the sum of the three selected group forecasts. Full-period segment
+membership defines the retrospective target series but is never a predictor.
+It is not an operational point-in-time-safe assignment method.
+
+The implementation is tested only with synthetic data at this stage. No
+official private-data results, dates, counts, or metrics have been generated or
+recorded. Detailed CSVs remain local and ignored. See
+[docs/group-forecasting.md](docs/group-forecasting.md) and the pending
+[experiment report](docs/experiments/group-forecasting-evaluation.md).
+
 ## Trained Modeling and Operational Forecasting
 
 ### Baseline Model Evaluation
@@ -339,6 +370,9 @@ energy-evaluate-weekly
 # Evaluate fixed classical models at direct daily horizons
 energy-evaluate-classical
 
+# Evaluate the retrospective fixed-segment one-day workflow
+energy-evaluate-groups
+
 # Run chronological baseline model evaluation
 energy-train-baselines
 
@@ -378,7 +412,14 @@ Cumulative meter readings are converted into interval consumption by subtracting
 
 The first 30 days are marked as pipeline warm-up because earlier readings are unavailable. Spike/drop labels are review candidates, not confirmed demand events. Full definitions and limitations are in [docs/analysis-methods.md](docs/analysis-methods.md).
 
-The EDA and forecasting tables serve different purposes. In `daily_consumption_features.csv`, `rolling_7d_average` and `rolling_30d_average` include the current date, while centered anomaly fields can use surrounding future dates. Consumer segments are also assigned from full-period behavior. These are retrospective descriptive fields and must not be used as predictors for the same target date.
+The EDA and forecasting tables serve different purposes. In
+`daily_consumption_features.csv`, `rolling_7d_average` and
+`rolling_30d_average` include the current date, while centered anomaly fields
+can use surrounding future dates. Consumer segments are also assigned from
+full-period behavior. These are retrospective descriptive fields and must not
+be used as predictors for the same target date. Phase A uses the fixed labels
+only to define aggregate target series for retrospective research; operational
+group assignment would require point-in-time-safe segmentation.
 
 `daily_forecasting_features.csv` keeps `total_consumption_raw_unit` as the target and derives calendar encodings, holiday flags, target lags, 7-day and 30-day rolling statistics, change features, and reporting-history features. Historical target and reporting features start from `shift(1)`, so the current day's target is never used as its own predictor. Current-day reporting, interval, and quality fields remain available for filtering and diagnostics but are excluded from the baseline training dataset. Feature-availability flags identify complete rows without dropping earlier history from the full feature table.
 

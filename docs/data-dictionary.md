@@ -31,6 +31,17 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `weekly_baseline_fold_metrics.csv` | MAE, RMSE, MAPE, and WAPE for each weekly evaluation window and rule | No |
 | `weekly_baseline_summary_metrics.csv` | Pooled seasonal-backtest and reused-audit metrics for each weekly rule | No |
 | `weekly_baseline_run_manifest.csv` | Weekly target, horizon, split, embargo, and eligible-origin settings | No |
+| `group_forecasting_modeling_table.csv` | Common eligible one-day modeling rows for the system and three fixed segment series | No |
+| `group_forecasting_evaluation_windows.csv` | Shared expanding monthly and reused-audit date ranges for group evaluation | No |
+| `group_forecasting_predictions.csv` | Candidate predictions and errors by aggregate series, window, and date | No |
+| `group_forecasting_fold_metrics.csv` | Per-window metrics for persistence, Linear, and Ridge by aggregate series | No |
+| `group_forecasting_summary_metrics.csv` | Pooled development and reused-audit candidate metrics by series | No |
+| `group_forecasting_selection.csv` | Development-only ranking and selected model for each aggregate series | No |
+| `group_forecasting_selected_predictions.csv` | Locked selected-model predictions by series and date | No |
+| `group_forecasting_selected_series_metrics.csv` | Metrics for each series' locked selection | No |
+| `group_forecasting_system_comparison_predictions.csv` | Date-aligned direct-system and selected group-sum predictions | No |
+| `group_forecasting_system_comparison_metrics.csv` | Direct-system versus group-sum metrics by evaluation scope | No |
+| `group_forecasting_run_manifest.csv` | Fixed-segment experiment, predictor, split, and selection provenance | No |
 | `modeling_evaluation_windows.csv` | Exact chronological training and evaluation date boundaries | No |
 | `modeling_predictions.csv` | Per-date actuals, predictions, and errors by window and model | No |
 | `modeling_fold_metrics.csv` | Metrics for every model and monthly/holdout window | No |
@@ -83,7 +94,12 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `pipeline_warmup_flag` | Date falls within the first 30 dataset days |
 | `possible_data_quality_anomaly` | Candidate overlaps warm-up or low coverage |
 
-The rolling averages and centered anomaly fields above are intended for retrospective EDA. They are not same-day forecasting predictors. Full-period consumer segments are also descriptive and require training-period-only recalculation before predictive use.
+The rolling averages and centered anomaly fields above are intended for
+retrospective EDA. They are not same-day forecasting predictors. Full-period
+consumer segments are also descriptive. Phase A may use them to define
+retrospective aggregate target series, but segment labels remain excluded from
+predictors; operational assignment would require point-in-time-safe
+recalculation.
 
 ## Leakage-Safe Forecasting Fields
 
@@ -125,7 +141,7 @@ The rolling averages and centered anomaly fields above are intended for retrospe
 | `has_complete_yearly_features` | Short-term features and `consumption_lag_365` are available |
 | `has_complete_past_weather_features` | Every optional lagged/rolling observed-weather field is available; false when no weather file is present |
 
-Early rows with unavailable lags or incomplete rolling windows remain in the full output with missing feature values. The optional weather-history columns are always present in the schema and are populated only when weather input is available. Missing weather dates or values do not remove daily rows, and the complete seven-day rolling feature remains missing until all seven prior calendar days are available. `baseline_training_dataset.csv` contains `date`, `total_consumption_raw_unit`, and `BASELINE_PREDICTOR_COLUMNS`. `weather_augmented_training_dataset.csv` uses the same contract plus `PAST_WEATHER_FEATURE_COLUMNS` and keeps only dates on which both groups are complete; without weather it contains headers and zero rows. Current-day reporting, interval, and quality fields are retained in the full table for diagnostics, not included in the same-day predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segments, and same-day observed weather fields are excluded.
+Early rows with unavailable lags or incomplete rolling windows remain in the full output with missing feature values. The optional weather-history columns are always present in the schema and are populated only when weather input is available. Missing weather dates or values do not remove daily rows, and the complete seven-day rolling feature remains missing until all seven prior calendar days are available. `baseline_training_dataset.csv` contains `date`, `total_consumption_raw_unit`, and `BASELINE_PREDICTOR_COLUMNS`. `weather_augmented_training_dataset.csv` uses the same contract plus `PAST_WEATHER_FEATURE_COLUMNS` and keeps only dates on which both groups are complete; without weather it contains headers and zero rows. Current-day reporting, interval, and quality fields are retained in the full table for diagnostics, not included in the same-day predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segment labels, and same-day observed weather fields are excluded. The separate fixed-segment experiment uses those labels only to aggregate retrospective targets.
 
 ## Naive Baseline Evaluation Outputs
 
@@ -301,6 +317,148 @@ and reused historical audit scopes. Phase W1 contains no trained weekly model.
 MAPE excludes only zero actual targets and reports the exclusion counts. WAPE
 uses every evaluated row and is undefined when the sum of absolute actual
 targets is zero; such a metric scope is rejected rather than epsilon-adjusted.
+
+## Group Forecasting Outputs
+
+Phase A is a **retrospective fixed-segment forecasting experiment**. Its inputs
+are the aggregate `daily_system_consumption.csv` and
+`daily_consumption_by_segment.csv` tables. Full-period membership defines the
+Low use, Medium use, and High use target series but is not included as a
+predictor. All outputs below are aggregate and contain no consumer identifiers.
+Official private-data results are pending.
+
+The explicit predictor columns, in stable order, are:
+`time_index`, `annual_sin_1`, `annual_cos_1`, `annual_sin_2`,
+`annual_cos_2`, `weekday_tuesday`, `weekday_wednesday`,
+`weekday_thursday`, `weekday_friday`, `weekday_saturday`,
+`weekday_sunday`, `consumption_lag_1`, `consumption_lag_7`,
+`consumption_lag_14`, `consumption_lag_30`,
+`consumption_rolling_mean_7`, `consumption_rolling_std_7`,
+`consumption_rolling_mean_30`, and `consumption_rolling_std_30`.
+
+Common values include:
+
+| Column | Meaning |
+|---|---|
+| `series` | Stable identifier: `system`, `low_use`, `medium_use`, or `high_use` |
+| `series_label` | Human-readable Whole system, Low use, Medium use, or High use label |
+| `window` | Complete development month identifier or `reused_historical_audit` |
+| `evaluation_scope` | `development` or `reused_historical_audit` |
+| `model` | `previous_day_persistence`, `linear_regression`, or `ridge_regression` |
+| `candidate_role` | Fixed baseline or trained candidate |
+| `error_raw_unit` | Prediction minus actual |
+| `mae_raw_unit` | Mean absolute error in raw meter units |
+| `rmse_raw_unit` | Root mean squared error in raw meter units |
+| `mape_percent` | Mean absolute percentage error over nonzero actuals |
+| `wape_percent` | Total absolute error divided by total absolute actual consumption |
+| `mean_error_raw_unit` | Mean signed prediction-minus-actual error |
+| `r2` | R-squared, which may be negative |
+
+### `group_forecasting_modeling_table.csv`
+
+One row per common eligible date and aggregate series. Its stable columns are
+`series`, `series_label`, `date`, `target_consumption_raw_unit`, followed by
+the 19 predictor columns listed above. Target-derived predictors come only from
+that series' completed history.
+
+### `group_forecasting_evaluation_windows.csv`
+
+| Column | Meaning |
+|---|---|
+| `window` | Development month or reused-audit identifier |
+| `evaluation_scope` | Development or reused historical audit |
+| `train_start`, `train_end` | First and last fitted dates |
+| `test_start`, `test_end` | First and last evaluated dates |
+| `training_rows` | Rows available to fitting |
+| `test_rows` | Rows evaluated |
+
+### `group_forecasting_predictions.csv`
+
+The stable columns are `window`, `evaluation_scope`, `series`,
+`series_label`, `model`, `candidate_role`, `date`,
+`actual_consumption_raw_unit`, `predicted_consumption_raw_unit`,
+`error_raw_unit`, `absolute_error_raw_unit`,
+`squared_error_raw_unit_squared`,
+`absolute_percentage_error_percent`, and `mape_eligible`. Every candidate uses
+the same dates within a series and window.
+
+### `group_forecasting_fold_metrics.csv`
+
+One row per window, series, and candidate. It contains the common identity
+fields, `training_rows`, `test_rows`, `train_start`, `train_end`, `test_start`,
+`test_end`, `prediction_rows`, the six metrics above,
+`mape_rows_used`, `mape_zero_actual_rows_excluded`, and
+`negative_prediction_rows`.
+
+### `group_forecasting_summary_metrics.csv`
+
+One pooled row per evaluation scope, series, and candidate. It contains
+`evaluation_scope`, `series`, `series_label`, `model`, `candidate_role`,
+`windows`, `prediction_rows`, the six metrics above, MAPE usage/exclusion
+counts, and `negative_prediction_rows`.
+
+### `group_forecasting_selection.csv`
+
+| Column | Meaning |
+|---|---|
+| `series`, `series_label` | Aggregate series being selected independently |
+| `model`, `candidate_role` | Candidate and its role |
+| `development_mae_raw_unit` | Pooled development MAE used for selection |
+| `development_wape_percent`, `development_r2` | Supporting development diagnostics |
+| `development_mae_rank` | Rank within the three candidates for that series |
+| `selected_for_series` | True for exactly one locked candidate per series |
+| `selection_reason` | Development-only reason, including the 0.5% Linear/Ridge rule when used |
+
+Previous-Day Persistence is selected when it has the lowest development MAE.
+Otherwise Linear Regression is preferred when Linear and Ridge MAE differ by
+no more than 0.5%; outside that tolerance the lower-MAE trained candidate is
+selected.
+
+### `group_forecasting_selected_predictions.csv`
+
+The stable columns are `window`, `evaluation_scope`, `series`,
+`series_label`, `selected_model`, `date`,
+`actual_consumption_raw_unit`, `predicted_consumption_raw_unit`,
+`error_raw_unit`, and `absolute_error_raw_unit`. The selection is locked before
+the reused historical audit.
+
+### `group_forecasting_selected_series_metrics.csv`
+
+One row per evaluation scope and series, with `series`, `series_label`,
+`selected_model`, `prediction_rows`, MAE, RMSE, MAPE, WAPE, mean error, and
+R-squared. It also records MAPE rows used, zero-actual rows excluded from MAPE,
+and retained negative-prediction counts.
+
+### `group_forecasting_system_comparison_predictions.csv`
+
+| Column | Meaning |
+|---|---|
+| `evaluation_scope`, `window`, `date` | Exact aligned comparison key |
+| `actual_system_consumption_raw_unit` | Direct system actual, equal to the three segment actuals summed |
+| `direct_system_prediction_raw_unit` | Prediction from the model selected for Whole system |
+| `group_sum_prediction_raw_unit` | Sum of the selected Low/Medium/High predictions |
+| `direct_system_error_raw_unit` | Direct prediction minus system actual |
+| `group_sum_error_raw_unit` | Group-sum prediction minus system actual |
+
+### `group_forecasting_system_comparison_metrics.csv`
+
+One row per `evaluation_scope` and `forecast_method`, where the method is the
+selected direct-system forecast or selected group-sum forecast. Columns are
+`prediction_rows`, MAE, RMSE, MAPE, WAPE, mean error, R-squared, MAPE
+usage/exclusion counts, and `negative_prediction_rows`.
+
+### `group_forecasting_run_manifest.csv`
+
+The single-row manifest records `experiment_name`, `experiment_status`,
+the aggregate input basenames, `target`, `unit_description`,
+`prediction_horizon_days`, `forecast_mode`, `segment_definition`, the ordered
+segment labels and series, `models`, `ridge_alpha`, `predictors`,
+`predictor_count`, `selection_scope`, `selection_metric`,
+`linear_ridge_tolerance_percent`, `reused_audit_fraction`,
+`development_rows`, `reused_audit_rows`, `seasonal_backtests`,
+`minimum_training_days`, eligible, development, and reused-audit date
+boundaries, selected model names for all four series, and the NumPy, pandas,
+and scikit-learn versions.
 
 ## Weather Fields
 

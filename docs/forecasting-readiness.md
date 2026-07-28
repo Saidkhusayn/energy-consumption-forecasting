@@ -172,6 +172,30 @@ fresh unseen test, and the workflow creates no verified 2025 accuracy claim.
 See
 [classical-multi-horizon-forecasting.md](classical-multi-horizon-forecasting.md).
 
+## Retrospective Fixed-Segment Workflow
+
+Phase A adds a **retrospective fixed-segment forecasting experiment** for
+one-day-ahead Whole system, Low use, Medium use, and High use aggregate targets.
+It uses a dedicated 19-column calendar and per-series consumption-history
+contract rather than changing the 33-column operational system predictor
+contract.
+
+Every lag and rolling feature is built separately from its series' complete
+daily history before eligibility filtering. All four series share the same
+ordered 80/20 split and twelve complete monthly development windows.
+Previous-Day Persistence, standardized Linear Regression, and standardized
+Ridge Regression are compared with pooled development MAE. Persistence is
+selected when it is lowest; otherwise Linear is preferred when Linear and Ridge
+are within 0.5%. The locked selections are then described on the reused
+historical audit.
+
+The selected direct-system forecast is compared with the date-aligned sum of
+the three selected group forecasts. Full-period segment membership defines
+retrospective target series only; it is excluded from model inputs and does not
+provide a point-in-time-safe operational group assignment. Official
+private-data results remain pending. See
+[group-forecasting.md](group-forecasting.md).
+
 ## Baseline Feature Groups
 
 | Group | What it captures |
@@ -202,14 +226,14 @@ comparison.
 
 - Same-day consumption, reporting counts, and quality flags
 - Current-inclusive EDA rolling averages and centered anomaly fields
-- Consumer segments calculated from the full observation period
+- Consumer segment labels calculated from the full observation period
 - Same-day observed weather
 
 The Step 1 naive evaluation is narrower still: it uses only `date`, the target,
 and the three fixed past-target columns listed above. It does not use any
 calendar, holiday, reporting, quality, balance, payment, or weather feature.
 
-Lagged observed weather is included only as a retrospective, past-dated forecasting experiment. Its station/location and original source remain unconfirmed, and observed target-date weather is not a valid forecast-time input. Even the prior-day fields assume that the observation was finalized before the forecast issue cutoff; the current export has no observation-release timestamp with which to verify that operational assumption. Production same-day or future weather features require archived forecasts with explicit issue and valid times. Consumer segments require training-period-only recalculation before predictive use.
+Lagged observed weather is included only as a retrospective, past-dated forecasting experiment. Its station/location and original source remain unconfirmed, and observed target-date weather is not a valid forecast-time input. Even the prior-day fields assume that the observation was finalized before the forecast issue cutoff; the current export has no observation-release timestamp with which to verify that operational assumption. Production same-day or future weather features require archived forecasts with explicit issue and valid times. Phase A uses fixed full-period segments only to define retrospective aggregate targets, never as predictors. Operational group assignment would require training-period-only or otherwise point-in-time-safe segment calculation.
 
 ## Interpretation and Current Modeling Status
 
@@ -223,6 +247,11 @@ operationally available on its assigned calendar date.
 The project has no verified 2025 actual system consumption, so no 2025 forecast
 accuracy can be reported. The separate naive experiment establishes reference
 scores for its three fixed rules.
+
+The fixed-segment implementation is ready for synthetic verification, but its
+official private-data experiment and measured report remain pending. Any later
+results must be described as retrospective because full-period group membership
+uses information beyond earlier forecast dates.
 
 The modeling workflow now includes twelve complete monthly expanding-window
 development backtests, standardized Linear Regression and Ridge Regression

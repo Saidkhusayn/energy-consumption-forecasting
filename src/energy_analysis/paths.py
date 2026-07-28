@@ -22,6 +22,9 @@ STRONGER_MODEL_ARTIFACTS_DIR = STRONGER_MODEL_REPORT_DIR / "artifacts"
 CLASSICAL_MULTI_HORIZON_REPORT_DIR = (
     REPORTS_DIR / "generated" / "classical-multi-horizon"
 )
+GROUP_FORECASTING_REPORT_DIR = (
+    REPORTS_DIR / "generated" / "group-forecasting"
+)
 SELECTED_MODEL_FILE = (
     STRONGER_MODEL_ARTIFACTS_DIR / "model" / "selected_model.joblib"
 )

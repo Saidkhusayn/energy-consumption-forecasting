@@ -54,3 +54,4 @@ data/*.csv
 tmp/
 temp/
 reports/generated/classical-multi-horizon/*.csv
+reports/generated/group-forecasting/*.csv
