@@ -27,6 +27,7 @@ energy-train-stronger = "energy_analysis.stronger_modeling_cli:main"
 energy-predict-next-day = "energy_analysis.prediction_cli:main"
 energy-evaluate-classical = "energy_analysis.classical_forecasting_cli:main"
 energy-evaluate-groups = "energy_analysis.group_forecasting_cli:main"
+energy-evaluate-trend-boosting = "energy_analysis.trend_residual_boosting_cli:main"
 
 [project.optional-dependencies]
 dev = [

@@ -143,6 +143,34 @@ retrospective target series. It is not an operational point-in-time-safe
 assignment method. Full contracts are in
 [group-forecasting.md](group-forecasting.md).
 
+## Trend and Residual Gradient Boosting
+
+Phase B evaluates the whole-system target on D+1 without changing the existing
+baseline predictor contract. Five explicit signals are derived from the full
+completed target history through D before eligible-row filtering:
+C(D)-C(D-1), C(D)-C(D-7), the difference between completed 7-day and 30-day
+means, and OLS slopes over the completed 7-day and 30-day windows. The two
+slopes also define fixed local-linear-trend comparator forecasts by
+extrapolating their fitted lines one step.
+
+Direct and trend-residual `GradientBoostingRegressor` architectures receive the
+33 baseline predictors plus these five signals. Direct boosting predicts the
+target. Residual boosting first fits the fixed standardized Linear Regression
+reference, calculates in-sample residual targets within that training
+partition, and fits the booster to the residual. Both stages are reconstructed
+inside every chronological inner fold and outer refit; no future or globally
+precomputed residual enters training.
+
+Each architecture searches the existing locked eight configurations
+independently inside every outer training partition. Pooled inner MAE chooses
+the configuration, with a 0.5% near-tie resolved by the fixed simpler-model
+ordering. Development acceptance and the reused-audit safety veto are
+predeclared. Negative predictions are reported without clipping. The only
+conclusions are `residual_challenger_supported` and
+`residual_challenger_not_supported`; this research workflow does not update the
+operational model. Full details are in
+[trend-residual-boosting.md](trend-residual-boosting.md).
+
 ## Spike and Drop Candidates
 
 The detector uses a centered 29-day rolling median. Deviation is divided by `1.4826 * rolling MAD`, where MAD is the rolling median absolute deviation. Scores of at least `4.5` are spikes and scores of at most `-4.5` are drops.

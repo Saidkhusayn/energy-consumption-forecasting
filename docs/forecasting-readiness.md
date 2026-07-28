@@ -196,6 +196,40 @@ provide a point-in-time-safe operational group assignment. Official
 private-data results remain pending. See
 [group-forecasting.md](group-forecasting.md).
 
+## Trend and Residual Boosting Research Workflow
+
+`energy-evaluate-trend-boosting` is a separate comparative retrospective
+research workflow for the whole-system target on D+1. It does not change the
+existing 33-column baseline contract or the selected operational model.
+
+Five completed-history features are constructed on the full daily target
+timeline before eligibility filtering: one-day and seven-day changes, the
+completed 7-day versus 30-day mean gap, and OLS slopes over completed 7-day and
+30-day windows. Direct and residual boosters receive those five fields in
+addition to `BASELINE_PREDICTOR_COLUMNS`. The fixed local-trend comparators use
+the fitted 7-day or 30-day OLS line and extrapolate it one day; they do not
+receive target-day values.
+
+Both booster architectures use the existing locked eight-configuration search
+space and are tuned independently within chronological inner months of every
+outer development training partition. The residual architecture refits
+StandardScaler and Linear Regression, reconstructs its in-sample residual
+target, and fits the residual booster separately inside every partition. No
+global residual vector, audit result, or future value can affect development
+tuning.
+
+Development support requires at least 2% pooled MAE improvement over Linear
+Regression, at least 7 monthly wins, no season more than 10% worse, absolute
+bias increase no greater than 250,000 raw units, and deterministic output. The
+reused historical audit then applies a finite-prediction and no-more-than-10%
+MAE-regression safety veto. Negative predictions are counted, not clipped.
+The workflow can report only `residual_challenger_supported` or
+`residual_challenger_not_supported`; neither is a deployment approval.
+
+No official private-data results have been generated or recorded. See
+[trend-residual-boosting.md](trend-residual-boosting.md) and the pending
+[experiment report](experiments/trend-residual-boosting-evaluation.md).
+
 ## Baseline Feature Groups
 
 | Group | What it captures |

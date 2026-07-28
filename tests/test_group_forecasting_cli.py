@@ -504,7 +504,7 @@ def test_main_integrates_real_group_apis_using_only_temporary_synthetic_data(
     assert "retrospective fixed-segment forecasting" in report
 
 
-def test_project_registers_exact_nine_commands() -> None:
+def test_project_registers_exact_ten_commands() -> None:
     project = tomllib.loads(
         (PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     )
@@ -522,6 +522,9 @@ def test_project_registers_exact_nine_commands() -> None:
         ),
         "energy-evaluate-groups": (
             "energy_analysis.group_forecasting_cli:main"
+        ),
+        "energy-evaluate-trend-boosting": (
+            "energy_analysis.trend_residual_boosting_cli:main"
         ),
     }
 

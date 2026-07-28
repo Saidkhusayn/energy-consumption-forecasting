@@ -17,6 +17,7 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - A separate fixed-baseline evaluator for rolling next-seven-calendar-day totals
 - Fixed classical ARIMA/SARIMA and persistence evaluation at seven direct daily horizons
 - A retrospective fixed-segment forecasting experiment for system and Low/Medium/High use targets
+- Nested direct and trend-residual gradient-boosting research for the one-day system target
 - Rolling-origin evaluation of persistence, linear, and ridge regression baselines
 - Development-only comparison with histogram gradient boosting and explicit model selection
 - Nested chronological tuning of a small-data gradient-boosting challenger with strict linear fallback
@@ -41,13 +42,15 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   |   |-- naive-baseline-evaluation.md
 |   |   |-- weekly-baseline-evaluation.md
 |   |   |-- classical-multi-horizon-evaluation.md
-|   |   `-- group-forecasting-evaluation.md
+|   |   |-- group-forecasting-evaluation.md
+|   |   `-- trend-residual-boosting-evaluation.md
 |   |-- analysis-methods.md
 |   |-- classical-multi-horizon-forecasting.md
 |   |-- data-dictionary.md
 |   |-- forecasting-readiness.md
 |   |-- group-forecasting.md
 |   |-- modeling-methods.md
+|   |-- trend-residual-boosting.md
 |   |-- weekly-forecasting.md
 |   |-- stronger-modeling.md
 |   `-- operational-forecasting.md
@@ -266,6 +269,38 @@ recorded. Detailed CSVs remain local and ignored. See
 [docs/group-forecasting.md](docs/group-forecasting.md) and the pending
 [experiment report](docs/experiments/group-forecasting-evaluation.md).
 
+## Trend and Residual Boosting Research
+
+Phase B implements a separate whole-system, one-day-ahead comparison:
+
+```bash
+energy-evaluate-trend-boosting
+```
+
+The workflow retains the established weather-free Linear Regression reference,
+adds fixed 7-day and 30-day local-linear-trend comparators, and tunes direct
+and trend-residual `GradientBoostingRegressor` architectures independently.
+The boosters use the existing 33 baseline predictors plus five past-only trend
+signals. Every outer development month contains a separate chronological inner
+search over the repository's locked eight configurations; residual targets are
+rebuilt inside each training partition.
+
+Acceptance is fixed before the reused historical audit: at least 2% pooled
+development MAE improvement over Linear Regression, at least 7 monthly wins,
+no seasonal MAE regression above 10%, no absolute-bias increase above 250,000
+raw units, and deterministic results. The reused audit adds a finite-prediction
+and 10% MAE safety veto. This is comparative retrospective research only; it
+does not change the saved operational model.
+
+The implementation is tested with synthetic data. No official private-data
+results or improvement claim have been generated or recorded. The future
+official command requires committed source and a Git-verified clean working
+tree. Its thirteen detailed CSVs remain local and ignored, while three
+privacy-safe figures and the populated report can be reviewed separately. See
+[docs/trend-residual-boosting.md](docs/trend-residual-boosting.md) and the
+pending
+[experiment report](docs/experiments/trend-residual-boosting-evaluation.md).
+
 ## Trained Modeling and Operational Forecasting
 
 ### Baseline Model Evaluation
@@ -372,6 +407,9 @@ energy-evaluate-classical
 
 # Evaluate the retrospective fixed-segment one-day workflow
 energy-evaluate-groups
+
+# Evaluate direct and trend-residual boosting research
+energy-evaluate-trend-boosting
 
 # Run chronological baseline model evaluation
 energy-train-baselines

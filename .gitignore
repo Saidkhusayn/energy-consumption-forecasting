@@ -55,3 +55,4 @@ tmp/
 temp/
 reports/generated/classical-multi-horizon/*.csv
 reports/generated/group-forecasting/*.csv
+reports/generated/trend-residual-boosting/*.csv

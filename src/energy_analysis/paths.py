@@ -25,6 +25,9 @@ CLASSICAL_MULTI_HORIZON_REPORT_DIR = (
 GROUP_FORECASTING_REPORT_DIR = (
     REPORTS_DIR / "generated" / "group-forecasting"
 )
+TREND_RESIDUAL_BOOSTING_REPORT_DIR = (
+    REPORTS_DIR / "generated" / "trend-residual-boosting"
+)
 SELECTED_MODEL_FILE = (
     STRONGER_MODEL_ARTIFACTS_DIR / "model" / "selected_model.joblib"
 )

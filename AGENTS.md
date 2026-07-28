@@ -26,6 +26,9 @@ Before editing:
 - `src/energy_analysis/group_forecasting.py`: retrospective fixed-segment target preparation, evaluation, selection, and direct-system comparison.
 - `src/energy_analysis/group_forecasting_reporting.py`: aggregate fixed-segment tables, figures, and experiment reports.
 - `src/energy_analysis/group_forecasting_cli.py`: fixed-segment evaluation entry point, installed as `energy-evaluate-groups`.
+- `src/energy_analysis/trend_residual_boosting.py`: past-only trend features, nested direct/residual boosting evaluation, acceptance, and diagnostics.
+- `src/energy_analysis/trend_residual_boosting_reporting.py`: aggregate Phase B tables, figures, and experiment reports.
+- `src/energy_analysis/trend_residual_boosting_cli.py`: provenance-gated Phase B entry point, installed as `energy-evaluate-trend-boosting`.
 - `src/energy_analysis/provenance.py`: shared clean-tree and source-commit verification for official evaluation commands.
 - `src/energy_analysis/modeling.py`: chronological backtests, baseline regressors, metrics, and evaluation artifacts.
 - `src/energy_analysis/model_reporting.py`: local presentation summaries, tables, and figures from model artifacts.
@@ -77,6 +80,22 @@ Before editing:
 - Compare the selected direct-system prediction with the sum of the three
   selected group predictions only on exactly aligned scope, window, and date
   rows.
+- Phase B predicts the whole-system target on D+1. Build its five trend
+  predictors from the complete target history through D before filtering
+  eligible rows, then append them explicitly to `BASELINE_PREDICTOR_COLUMNS`
+  for direct and residual gradient boosting.
+- Phase B tunes direct and residual boosting independently with the locked
+  eight configurations and chronological inner months. Refit the standardized
+  Linear reference and reconstruct in-sample residual targets separately
+  inside every residual-model partition; never reuse global residuals.
+- Phase B development acceptance requires at least 2% pooled MAE improvement
+  over Linear, 7 monthly wins, no seasonal MAE regression above 10%, absolute
+  bias increase no greater than 250,000 raw units, and deterministic results.
+  The reused-audit safety veto permits at most 10% MAE regression and requires
+  finite predictions.
+- Phase B is comparative retrospective research only. Retain and count
+  negative predictions without clipping, use only the two supported conclusion
+  labels, and never change or write a deployment artifact.
 - Spike/drop candidates use a centered 29-day rolling median, rolling MAD, and a 4.5 score threshold.
 - Forecasting target and reporting rolling features use `shift(1)` and complete 7-day or 30-day windows.
 - Baseline predictors are the explicit `BASELINE_PREDICTOR_COLUMNS` contract; do not select every numeric column automatically.
@@ -140,6 +159,7 @@ python -m compileall -q src tests
 energy-analysis
 energy-evaluate-classical
 energy-evaluate-groups
+energy-evaluate-trend-boosting
 energy-train-baselines
 energy-select-model
 energy-train-stronger
