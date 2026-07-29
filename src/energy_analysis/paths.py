@@ -19,6 +19,15 @@ MODEL_SELECTION_REPORT_DIR = REPORTS_DIR / "generated" / "model-selection"
 MODEL_SELECTION_ARTIFACTS_DIR = MODEL_SELECTION_REPORT_DIR / "artifacts"
 STRONGER_MODEL_REPORT_DIR = REPORTS_DIR / "generated" / "stronger-modeling"
 STRONGER_MODEL_ARTIFACTS_DIR = STRONGER_MODEL_REPORT_DIR / "artifacts"
+CLASSICAL_MULTI_HORIZON_REPORT_DIR = (
+    REPORTS_DIR / "generated" / "classical-multi-horizon"
+)
+GROUP_FORECASTING_REPORT_DIR = (
+    REPORTS_DIR / "generated" / "group-forecasting"
+)
+TREND_RESIDUAL_BOOSTING_REPORT_DIR = (
+    REPORTS_DIR / "generated" / "trend-residual-boosting"
+)
 SELECTED_MODEL_FILE = (
     STRONGER_MODEL_ARTIFACTS_DIR / "model" / "selected_model.joblib"
 )

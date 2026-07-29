@@ -20,6 +20,15 @@ Before editing:
 - `src/energy_analysis/weekly_forecasting.py`: rolling seven-day target construction and fixed historical weekly baselines.
 - `src/energy_analysis/weekly_evaluation.py`: embargoed monthly weekly-baseline evaluation, metrics, and reports.
 - `src/energy_analysis/weekly_evaluation_cli.py`: weekly evaluation entry point, installed as `energy-evaluate-weekly`.
+- `src/energy_analysis/classical_forecasting.py`: fixed persistence, ARIMA, and SARIMA evaluation for direct daily horizons.
+- `src/energy_analysis/classical_forecasting_reporting.py`: classical horizon summaries, 60-day trajectory figures, and experiment reports.
+- `src/energy_analysis/classical_forecasting_cli.py`: classical evaluation entry point, installed as `energy-evaluate-classical`.
+- `src/energy_analysis/group_forecasting.py`: retrospective fixed-segment target preparation, evaluation, selection, and direct-system comparison.
+- `src/energy_analysis/group_forecasting_reporting.py`: aggregate fixed-segment tables, figures, and experiment reports.
+- `src/energy_analysis/group_forecasting_cli.py`: fixed-segment evaluation entry point, installed as `energy-evaluate-groups`.
+- `src/energy_analysis/trend_residual_boosting.py`: past-only trend features, nested direct/residual boosting evaluation, acceptance, and diagnostics.
+- `src/energy_analysis/trend_residual_boosting_reporting.py`: aggregate Phase B tables, figures, and experiment reports.
+- `src/energy_analysis/trend_residual_boosting_cli.py`: provenance-gated Phase B entry point, installed as `energy-evaluate-trend-boosting`.
 - `src/energy_analysis/provenance.py`: shared clean-tree and source-commit verification for official evaluation commands.
 - `src/energy_analysis/modeling.py`: chronological backtests, baseline regressors, metrics, and evaluation artifacts.
 - `src/energy_analysis/model_reporting.py`: local presentation summaries, tables, and figures from model artifacts.
@@ -57,6 +66,36 @@ Before editing:
 - Mark the first 30 days as pipeline warm-up.
 - Low reporting coverage means fewer than 80% of the median daily reporting consumers.
 - Consumer segments are fixed full-period quartiles: low 25%, middle 50%, high 25%.
+- Phase A is a retrospective fixed-segment forecasting experiment. Full-period
+  membership may define its aggregate target series, but segment labels are
+  never predictors or operational point-in-time assignments.
+- Group forecasting uses only the explicit 19-column
+  `GROUP_PREDICTOR_COLUMNS` contract. Build every lag and rolling statistic
+  independently from each series' complete daily history before filtering
+  eligible dates.
+- Whole system and all three group series share one chronological split and
+  identical monthly windows. Select each series from pooled development MAE
+  across persistence, Linear, and Ridge; retain persistence when it is lowest,
+  otherwise prefer Linear when Linear and Ridge are within 0.5%.
+- Compare the selected direct-system prediction with the sum of the three
+  selected group predictions only on exactly aligned scope, window, and date
+  rows.
+- Phase B predicts the whole-system target on D+1. Build its five trend
+  predictors from the complete target history through D before filtering
+  eligible rows, then append them explicitly to `BASELINE_PREDICTOR_COLUMNS`
+  for direct and residual gradient boosting.
+- Phase B tunes direct and residual boosting independently with the locked
+  eight configurations and chronological inner months. Refit the standardized
+  Linear reference and reconstruct in-sample residual targets separately
+  inside every residual-model partition; never reuse global residuals.
+- Phase B development acceptance requires at least 2% pooled MAE improvement
+  over Linear, 7 monthly wins, no seasonal MAE regression above 10%, absolute
+  bias increase no greater than 250,000 raw units, and deterministic results.
+  The reused-audit safety veto permits at most 10% MAE regression and requires
+  finite predictions.
+- Phase B is comparative retrospective research only. Retain and count
+  negative predictions without clipping, use only the two supported conclusion
+  labels, and never change or write a deployment artifact.
 - Spike/drop candidates use a centered 29-day rolling median, rolling MAD, and a 4.5 score threshold.
 - Forecasting target and reporting rolling features use `shift(1)` and complete 7-day or 30-day windows.
 - Baseline predictors are the explicit `BASELINE_PREDICTOR_COLUMNS` contract; do not select every numeric column automatically.
@@ -75,10 +114,19 @@ Before editing:
 - Weekly evaluation predicts the total for the seven days after each forecast origin and uses only completed history for its fixed baseline rules.
 - Weekly test windows embargo the six preceding origins so no included training target ends after the first test origin.
 - The default weekly 20% period is a reused historical audit, not a fresh unseen test.
+- Classical multi-horizon evaluation predicts the direct daily target on D + h for horizons 1, 3, 6, 7, 14, 30, and 60; it is not the cumulative weekly target.
+- Classical training ends on forecast origin D, full 60-step paths are generated before actuals are joined, and development D + 60 targets must remain before the reused-audit boundary.
+- Classical specifications are fixed ARIMA `(2, 1, 2)` with
+  `seasonal_order=(0, 0, 0, 0)` and weekly SARIMA `(1, 1, 1)` with
+  `seasonal_order=(1, 0, 1, 7)`. Both use `trend=None`,
+  `enforce_stationarity=False`, and `enforce_invertibility=False`, with no
+  order search or exogenous regressors.
 - Baseline modeling reserves the final 20% by ordered rows and uses twelve complete monthly expanding-window backtests in the development period.
 - Fit scalers and models on training rows only. Target-day observed weather is never a model predictor.
 - Baseline models are previous-day persistence, previous-week persistence, standardized linear regression, and standardized ridge regression with predeclared `alpha=1.0`.
-- Model selection uses pooled development MAE only; benchmarks and historical-weather candidates are not selection-eligible.
+- The earlier operational system-model selection uses pooled development MAE
+  only; benchmarks and historical-weather candidates are not eligible in that
+  workflow. Phase A follows its separate fixed-segment selection rule above.
 - The nonlinear candidate is histogram gradient boosting with fixed documented settings and `early_stopping=False`.
 - Open the final holdout only after selection, then fit the unchanged winner on all eligible rows.
 - Stronger-model tuning uses the locked eight `GradientBoostingRegressor` configurations and three inner complete months inside every outer development fold.
@@ -109,6 +157,9 @@ source .venv/bin/activate
 python -m pytest -q
 python -m compileall -q src tests
 energy-analysis
+energy-evaluate-classical
+energy-evaluate-groups
+energy-evaluate-trend-boosting
 energy-train-baselines
 energy-select-model
 energy-train-stronger

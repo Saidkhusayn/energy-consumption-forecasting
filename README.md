@@ -15,6 +15,9 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 - A complete-row baseline training table with an explicit predictor contract
 - A separate chronological evaluation command for three fixed one-day-ahead naive baselines
 - A separate fixed-baseline evaluator for rolling next-seven-calendar-day totals
+- Fixed classical ARIMA/SARIMA and persistence evaluation at seven direct daily horizons
+- A retrospective fixed-segment forecasting experiment for system and Low/Medium/High use targets
+- Nested direct and trend-residual gradient-boosting research for the one-day system target
 - Rolling-origin evaluation of persistence, linear, and ridge regression baselines
 - Development-only comparison with histogram gradient boosting and explicit model selection
 - Nested chronological tuning of a small-data gradient-boosting challenger with strict linear fallback
@@ -36,11 +39,18 @@ The current dataset covers **2022-01-01 through 2024-12-31**. Meter units have n
 |   `-- reference/           # Reviewed public reference tables; tracked in Git
 |-- docs/
 |   |-- experiments/
-|   |   `-- naive-baseline-evaluation.md
+|   |   |-- naive-baseline-evaluation.md
+|   |   |-- weekly-baseline-evaluation.md
+|   |   |-- classical-multi-horizon-evaluation.md
+|   |   |-- group-forecasting-evaluation.md
+|   |   `-- trend-residual-boosting-evaluation.md
 |   |-- analysis-methods.md
+|   |-- classical-multi-horizon-forecasting.md
 |   |-- data-dictionary.md
 |   |-- forecasting-readiness.md
+|   |-- group-forecasting.md
 |   |-- modeling-methods.md
+|   |-- trend-residual-boosting.md
 |   |-- weekly-forecasting.md
 |   |-- stronger-modeling.md
 |   `-- operational-forecasting.md
@@ -200,10 +210,119 @@ prevents training targets from extending past each test boundary. See
 [docs/weekly-forecasting.md](docs/weekly-forecasting.md) for the exact target,
 split, metric, and output contracts.
 
-The evaluator is implemented, but official private-data weekly results have not
-yet been generated or recorded. The future official run must use a committed
-implementation and a clean working tree. Its generated weekly CSVs remain
-ignored.
+The official private-data weekly evaluation has been completed from a committed
+implementation and a Git-verified clean working tree. Its tracked
+[experiment report](docs/experiments/weekly-baseline-evaluation.md) records the
+measured origins, windows, and metrics. Detailed weekly CSVs remain local and
+ignored. Phase W1 still contains no trained weekly model or weather comparison.
+
+## Classical Multi-Horizon Evaluation
+
+The classical evaluator compares previous-day persistence, repeated weekly
+persistence, fixed ARIMA, and fixed weekly SARIMA for direct daily targets at
+1, 3, 6, 7, 14, 30, and 60 days:
+
+```bash
+energy-evaluate-classical
+```
+
+Each model fits through forecast origin D and creates a complete 60-day path;
+the prediction for horizon h is the daily system total on D + h. This is
+separate from the cumulative next-seven-day weekly target. Development origins
+must keep their D + 60 targets before the reused-audit boundary, and all models
+use identical chronological month-end origins.
+
+The official private-data classical experiment is complete. Its tracked
+[experiment report](docs/experiments/classical-multi-horizon-evaluation.md)
+shows that D+1 is the strongest horizon in the aggregate development results.
+D+3 to D+7 forecasts are progressively less reliable than D+1. They may remain
+useful as short-range research estimates, but uncertainty and error increase
+with horizon; this does not claim strict monotonic degradation for every model
+or every audit origin. Fixed-origin D+14 to D+60 forecasts are weak. No model
+dominates every horizon, and negative long-horizon R-squared results remain
+visible. These fixed-origin paths must not be confused with rolling one-day
+operation. The error values remain labelled in raw meter units, and the reused
+historical audit is not a fresh unseen test. No verified 2025 actuals are
+available. Detailed classical CSVs remain local and ignored. See
+[docs/classical-multi-horizon-forecasting.md](docs/classical-multi-horizon-forecasting.md)
+for the fixed model, origin, metric, output, and limitation contracts.
+
+## Retrospective Fixed-Segment Forecasting
+
+Phase A evaluates separate one-day-ahead aggregate series for Whole system, Low
+use, Medium use, and High use:
+
+```bash
+energy-evaluate-groups
+```
+
+This is a **retrospective fixed-segment forecasting experiment**. It compares
+Previous-Day Persistence, standardized Linear Regression, and standardized
+Ridge Regression on the same chronological 80/20 split and twelve complete
+monthly development windows. Each series uses the same dedicated 19-predictor
+calendar and past-consumption contract. Selections use pooled development MAE
+only: persistence is retained when it is lowest; otherwise Linear is preferred
+when Linear and Ridge are within 0.5%.
+
+The final comparison uses identical dates for the selected direct-system
+forecast and the sum of the three selected group forecasts. Full-period segment
+membership defines the retrospective target series but is never a predictor.
+It is not an operational point-in-time-safe assignment method.
+
+The official private-data experiment is complete. Its tracked
+[experiment report](docs/experiments/group-forecasting-evaluation.md) shows
+that the retrospective full-period quartile groups add diagnostic value, but
+the group-sum forecast did not materially improve aggregate accuracy. The
+evidence does not justify replacing the direct system forecast and makes no
+operational point-in-time segmentation or consumer-level claim. Values remain
+labelled in raw meter units, the reused historical audit is not a fresh unseen
+test, and no verified 2025 actuals are available. Detailed CSVs remain local
+and ignored. See [docs/group-forecasting.md](docs/group-forecasting.md).
+
+## Trend and Residual Boosting Research
+
+Phase B implements a separate whole-system, one-day-ahead comparison:
+
+```bash
+energy-evaluate-trend-boosting
+```
+
+The workflow retains the established weather-free Linear Regression reference,
+adds fixed 7-day and 30-day local-linear-trend comparators, and tunes direct
+and trend-residual `GradientBoostingRegressor` architectures independently.
+The boosters use the existing 33 baseline predictors plus five past-only trend
+signals. Every outer development month contains a separate chronological inner
+search over the repository's locked eight configurations; residual targets are
+rebuilt inside each training partition.
+
+Acceptance is fixed before the reused historical audit: at least 2% pooled
+development MAE improvement over Linear Regression, at least 7 monthly wins,
+no seasonal MAE regression above 10%, no absolute-bias increase above 250,000
+raw units, and deterministic results. The reused audit adds a finite-prediction
+and 10% MAE safety veto. This is comparative retrospective research only; it
+does not change the saved operational model.
+
+The official private-data Phase B experiment is complete. Controlled
+regeneration completed successfully and was independently verified: all 1,096
+holiday-feature rows passed validation with zero mismatches, and the input and
+holiday-reference SHA-256 fingerprints are recorded in the run manifest and
+tracked
+[experiment report](docs/experiments/trend-residual-boosting-evaluation.md).
+Development evidence remained unchanged: Linear MAE is approximately 3.312
+million raw units, residual-challenger MAE is approximately 3.469 million raw
+units, and the challenger is approximately 4.7317% worse with wins in only 3
+of 12 development months. On the corrected reused historical audit, Linear MAE
+is approximately 3.724 million raw units and residual-challenger MAE is
+approximately 3.631 million raw units, so the challenger is approximately
+2.4812% better. The reused historical audit is not a fresh unseen test, and
+this corrected improvement does not override the failed development acceptance
+rules. The conclusion remains `residual_challenger_not_supported`.
+Weather-free Linear Regression remains the supported one-day model, and no
+deployment artifact changed. This remains comparative retrospective research.
+The physical meter unit remains unconfirmed, no verified 2025 actuals are
+available, no production deployment occurred, and the evidence makes no causal
+or consumer-level operational claim. See
+[docs/trend-residual-boosting.md](docs/trend-residual-boosting.md).
 
 ## Trained Modeling and Operational Forecasting
 
@@ -306,6 +425,15 @@ energy-evaluate-naive
 # Evaluate rolling seven-day-total fixed baselines from a clean committed tree
 energy-evaluate-weekly
 
+# Evaluate fixed classical models at direct daily horizons
+energy-evaluate-classical
+
+# Evaluate the retrospective fixed-segment one-day workflow
+energy-evaluate-groups
+
+# Evaluate direct and trend-residual boosting research
+energy-evaluate-trend-boosting
+
 # Run chronological baseline model evaluation
 energy-train-baselines
 
@@ -345,7 +473,14 @@ Cumulative meter readings are converted into interval consumption by subtracting
 
 The first 30 days are marked as pipeline warm-up because earlier readings are unavailable. Spike/drop labels are review candidates, not confirmed demand events. Full definitions and limitations are in [docs/analysis-methods.md](docs/analysis-methods.md).
 
-The EDA and forecasting tables serve different purposes. In `daily_consumption_features.csv`, `rolling_7d_average` and `rolling_30d_average` include the current date, while centered anomaly fields can use surrounding future dates. Consumer segments are also assigned from full-period behavior. These are retrospective descriptive fields and must not be used as predictors for the same target date.
+The EDA and forecasting tables serve different purposes. In
+`daily_consumption_features.csv`, `rolling_7d_average` and
+`rolling_30d_average` include the current date, while centered anomaly fields
+can use surrounding future dates. Consumer segments are also assigned from
+full-period behavior. These are retrospective descriptive fields and must not
+be used as predictors for the same target date. Phase A uses the fixed labels
+only to define aggregate target series for retrospective research; operational
+group assignment would require point-in-time-safe segmentation.
 
 `daily_forecasting_features.csv` keeps `total_consumption_raw_unit` as the target and derives calendar encodings, holiday flags, target lags, 7-day and 30-day rolling statistics, change features, and reporting-history features. Historical target and reporting features start from `shift(1)`, so the current day's target is never used as its own predictor. Current-day reporting, interval, and quality fields remain available for filtering and diagnostics but are excluded from the baseline training dataset. Feature-availability flags identify complete rows without dropping earlier history from the full feature table.
 

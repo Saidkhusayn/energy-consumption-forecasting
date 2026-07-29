@@ -31,6 +31,30 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `weekly_baseline_fold_metrics.csv` | MAE, RMSE, MAPE, and WAPE for each weekly evaluation window and rule | No |
 | `weekly_baseline_summary_metrics.csv` | Pooled seasonal-backtest and reused-audit metrics for each weekly rule | No |
 | `weekly_baseline_run_manifest.csv` | Weekly target, horizon, split, embargo, and eligible-origin settings | No |
+| `group_forecasting_modeling_table.csv` | Common eligible one-day modeling rows for the system and three fixed segment series | No |
+| `group_forecasting_evaluation_windows.csv` | Shared expanding monthly and reused-audit date ranges for group evaluation | No |
+| `group_forecasting_predictions.csv` | Candidate predictions and errors by aggregate series, window, and date | No |
+| `group_forecasting_fold_metrics.csv` | Per-window metrics for persistence, Linear, and Ridge by aggregate series | No |
+| `group_forecasting_summary_metrics.csv` | Pooled development and reused-audit candidate metrics by series | No |
+| `group_forecasting_selection.csv` | Development-only ranking and selected model for each aggregate series | No |
+| `group_forecasting_selected_predictions.csv` | Locked selected-model predictions by series and date | No |
+| `group_forecasting_selected_series_metrics.csv` | Metrics for each series' locked selection | No |
+| `group_forecasting_system_comparison_predictions.csv` | Date-aligned direct-system and selected group-sum predictions | No |
+| `group_forecasting_system_comparison_metrics.csv` | Direct-system versus group-sum metrics by evaluation scope | No |
+| `group_forecasting_run_manifest.csv` | Fixed-segment experiment, predictor, split, and selection provenance | No |
+| `trend_boosting_modeling_table.csv` | Eligible system-target rows with baseline and five past-only trend predictors | No |
+| `trend_boosting_search_space.csv` | Locked eight gradient-boosting configurations used by both architectures | No |
+| `trend_boosting_inner_windows.csv` | Chronological inner validation windows inside each outer training partition | No |
+| `trend_boosting_inner_metrics.csv` | Inner-window and pooled tuning metrics by architecture and configuration | No |
+| `trend_boosting_outer_choices.csv` | Independently selected direct and residual configuration for each outer window | No |
+| `trend_boosting_predictions.csv` | Five-model development and reused-audit predictions and errors | No |
+| `trend_boosting_fold_metrics.csv` | Per-window metrics for every fixed comparator and trained architecture | No |
+| `trend_boosting_summary_metrics.csv` | Pooled development and reused-audit metrics by model | No |
+| `trend_boosting_acceptance.csv` | Predeclared development rules, audit safety veto, and research conclusion | No |
+| `trend_boosting_residual_diagnostics.csv` | Residual-correction and error diagnostics by evaluation scope | No |
+| `trend_boosting_context_metrics.csv` | Aggregate error metrics by documented calendar context | No |
+| `trend_boosting_permutation_importance.csv` | Development-only direct-target and residual-target feature reliance | No |
+| `trend_boosting_run_manifest.csv` | Input and holiday-reference SHA-256 fingerprints, holiday validation counts, target, feature, split, search, threshold, selection, and package provenance | No |
 | `modeling_evaluation_windows.csv` | Exact chronological training and evaluation date boundaries | No |
 | `modeling_predictions.csv` | Per-date actuals, predictions, and errors by window and model | No |
 | `modeling_fold_metrics.csv` | Metrics for every model and monthly/holdout window | No |
@@ -83,7 +107,12 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `pipeline_warmup_flag` | Date falls within the first 30 dataset days |
 | `possible_data_quality_anomaly` | Candidate overlaps warm-up or low coverage |
 
-The rolling averages and centered anomaly fields above are intended for retrospective EDA. They are not same-day forecasting predictors. Full-period consumer segments are also descriptive and require training-period-only recalculation before predictive use.
+The rolling averages and centered anomaly fields above are intended for
+retrospective EDA. They are not same-day forecasting predictors. Full-period
+consumer segments are also descriptive. Phase A may use them to define
+retrospective aggregate target series, but segment labels remain excluded from
+predictors; operational assignment would require point-in-time-safe
+recalculation.
 
 ## Leakage-Safe Forecasting Fields
 
@@ -125,7 +154,7 @@ The rolling averages and centered anomaly fields above are intended for retrospe
 | `has_complete_yearly_features` | Short-term features and `consumption_lag_365` are available |
 | `has_complete_past_weather_features` | Every optional lagged/rolling observed-weather field is available; false when no weather file is present |
 
-Early rows with unavailable lags or incomplete rolling windows remain in the full output with missing feature values. The optional weather-history columns are always present in the schema and are populated only when weather input is available. Missing weather dates or values do not remove daily rows, and the complete seven-day rolling feature remains missing until all seven prior calendar days are available. `baseline_training_dataset.csv` contains `date`, `total_consumption_raw_unit`, and `BASELINE_PREDICTOR_COLUMNS`. `weather_augmented_training_dataset.csv` uses the same contract plus `PAST_WEATHER_FEATURE_COLUMNS` and keeps only dates on which both groups are complete; without weather it contains headers and zero rows. Current-day reporting, interval, and quality fields are retained in the full table for diagnostics, not included in the same-day predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segments, and same-day observed weather fields are excluded.
+Early rows with unavailable lags or incomplete rolling windows remain in the full output with missing feature values. The optional weather-history columns are always present in the schema and are populated only when weather input is available. Missing weather dates or values do not remove daily rows, and the complete seven-day rolling feature remains missing until all seven prior calendar days are available. `baseline_training_dataset.csv` contains `date`, `total_consumption_raw_unit`, and `BASELINE_PREDICTOR_COLUMNS`. `weather_augmented_training_dataset.csv` uses the same contract plus `PAST_WEATHER_FEATURE_COLUMNS` and keeps only dates on which both groups are complete; without weather it contains headers and zero rows. Current-day reporting, interval, and quality fields are retained in the full table for diagnostics, not included in the same-day predictor set. Current-day reporting ratios, current-inclusive EDA rolling averages, centered anomaly fields, full-period consumer segment labels, and same-day observed weather fields are excluded. The separate fixed-segment experiment uses those labels only to aggregate retrospective targets.
 
 ## Naive Baseline Evaluation Outputs
 
@@ -193,8 +222,11 @@ row counts therefore are descriptions of each fold, not disjoint totals to sum.
 
 `energy-evaluate-weekly` derives an eligible rolling seven-day dataset from
 `daily_forecasting_features.csv` and writes the six files below. These outputs
-contain system totals only and no consumer identifiers. Official private-data
-weekly results have not yet been generated.
+contain system totals only and no consumer identifiers. The official Phase W1
+evaluation is complete and recorded in the
+[verified weekly experiment report](experiments/weekly-baseline-evaluation.md).
+Previous Seven-Day Total was the strongest fixed baseline in both development
+and reused historical audit scopes. Phase W1 contains no trained weekly model.
 
 ### `weekly_forecasting_dataset.csv`
 
@@ -298,6 +330,364 @@ weekly results have not yet been generated.
 MAPE excludes only zero actual targets and reports the exclusion counts. WAPE
 uses every evaluated row and is undefined when the sum of absolute actual
 targets is zero; such a metric scope is rejected rather than epsilon-adjusted.
+
+## Group Forecasting Outputs
+
+Phase A is a **retrospective fixed-segment forecasting experiment**. Its inputs
+are the aggregate `daily_system_consumption.csv` and
+`daily_consumption_by_segment.csv` tables. Full-period membership defines the
+Low use, Medium use, and High use target series but is not included as a
+predictor. All outputs below are aggregate and contain no consumer identifiers.
+The official private-data experiment is complete. The tracked
+[experiment report](experiments/group-forecasting-evaluation.md) shows that
+these retrospective groups add diagnostic value, but the group-sum forecast did
+not materially improve aggregate accuracy. The evidence does not justify
+replacing the direct system forecast and makes no operational point-in-time
+segmentation or consumer-level claim.
+
+The explicit predictor columns, in stable order, are:
+`time_index`, `annual_sin_1`, `annual_cos_1`, `annual_sin_2`,
+`annual_cos_2`, `weekday_tuesday`, `weekday_wednesday`,
+`weekday_thursday`, `weekday_friday`, `weekday_saturday`,
+`weekday_sunday`, `consumption_lag_1`, `consumption_lag_7`,
+`consumption_lag_14`, `consumption_lag_30`,
+`consumption_rolling_mean_7`, `consumption_rolling_std_7`,
+`consumption_rolling_mean_30`, and `consumption_rolling_std_30`.
+
+Common values include:
+
+| Column | Meaning |
+|---|---|
+| `series` | Stable identifier: `system`, `low_use`, `medium_use`, or `high_use` |
+| `series_label` | Human-readable Whole system, Low use, Medium use, or High use label |
+| `window` | Complete development month identifier or `reused_historical_audit` |
+| `evaluation_scope` | `development` or `reused_historical_audit` |
+| `model` | `previous_day_persistence`, `linear_regression`, or `ridge_regression` |
+| `candidate_role` | Fixed baseline or trained candidate |
+| `error_raw_unit` | Prediction minus actual |
+| `mae_raw_unit` | Mean absolute error in raw meter units |
+| `rmse_raw_unit` | Root mean squared error in raw meter units |
+| `mape_percent` | Mean absolute percentage error over nonzero actuals |
+| `wape_percent` | Total absolute error divided by total absolute actual consumption |
+| `mean_error_raw_unit` | Mean signed prediction-minus-actual error |
+| `r2` | R-squared, which may be negative |
+
+### `group_forecasting_modeling_table.csv`
+
+One row per common eligible date and aggregate series. Its stable columns are
+`series`, `series_label`, `date`, `target_consumption_raw_unit`, followed by
+the 19 predictor columns listed above. Target-derived predictors come only from
+that series' completed history.
+
+### `group_forecasting_evaluation_windows.csv`
+
+| Column | Meaning |
+|---|---|
+| `window` | Development month or reused-audit identifier |
+| `evaluation_scope` | Development or reused historical audit |
+| `train_start`, `train_end` | First and last fitted dates |
+| `test_start`, `test_end` | First and last evaluated dates |
+| `training_rows` | Rows available to fitting |
+| `test_rows` | Rows evaluated |
+
+### `group_forecasting_predictions.csv`
+
+The stable columns are `window`, `evaluation_scope`, `series`,
+`series_label`, `model`, `candidate_role`, `date`,
+`actual_consumption_raw_unit`, `predicted_consumption_raw_unit`,
+`error_raw_unit`, `absolute_error_raw_unit`,
+`squared_error_raw_unit_squared`,
+`absolute_percentage_error_percent`, and `mape_eligible`. Every candidate uses
+the same dates within a series and window.
+
+### `group_forecasting_fold_metrics.csv`
+
+One row per window, series, and candidate. It contains the common identity
+fields, `training_rows`, `test_rows`, `train_start`, `train_end`, `test_start`,
+`test_end`, `prediction_rows`, the six metrics above,
+`mape_rows_used`, `mape_zero_actual_rows_excluded`, and
+`negative_prediction_rows`.
+
+### `group_forecasting_summary_metrics.csv`
+
+One pooled row per evaluation scope, series, and candidate. It contains
+`evaluation_scope`, `series`, `series_label`, `model`, `candidate_role`,
+`windows`, `prediction_rows`, the six metrics above, MAPE usage/exclusion
+counts, and `negative_prediction_rows`.
+
+### `group_forecasting_selection.csv`
+
+| Column | Meaning |
+|---|---|
+| `series`, `series_label` | Aggregate series being selected independently |
+| `model`, `candidate_role` | Candidate and its role |
+| `development_mae_raw_unit` | Pooled development MAE used for selection |
+| `development_wape_percent`, `development_r2` | Supporting development diagnostics |
+| `development_mae_rank` | Rank within the three candidates for that series |
+| `selected_for_series` | True for exactly one locked candidate per series |
+| `selection_reason` | Development-only reason, including the 0.5% Linear/Ridge rule when used |
+
+Previous-Day Persistence is selected when it has the lowest development MAE.
+Otherwise Linear Regression is preferred when Linear and Ridge MAE differ by
+no more than 0.5%; outside that tolerance the lower-MAE trained candidate is
+selected.
+
+### `group_forecasting_selected_predictions.csv`
+
+The stable columns are `window`, `evaluation_scope`, `series`,
+`series_label`, `selected_model`, `date`,
+`actual_consumption_raw_unit`, `predicted_consumption_raw_unit`,
+`error_raw_unit`, and `absolute_error_raw_unit`. The selection is locked before
+the reused historical audit.
+
+### `group_forecasting_selected_series_metrics.csv`
+
+One row per evaluation scope and series, with `series`, `series_label`,
+`selected_model`, `prediction_rows`, MAE, RMSE, MAPE, WAPE, mean error, and
+R-squared. It also records MAPE rows used, zero-actual rows excluded from MAPE,
+and retained negative-prediction counts.
+
+### `group_forecasting_system_comparison_predictions.csv`
+
+| Column | Meaning |
+|---|---|
+| `evaluation_scope`, `window`, `date` | Exact aligned comparison key |
+| `actual_system_consumption_raw_unit` | Direct system actual, equal to the three segment actuals summed |
+| `direct_system_prediction_raw_unit` | Prediction from the model selected for Whole system |
+| `group_sum_prediction_raw_unit` | Sum of the selected Low/Medium/High predictions |
+| `direct_system_error_raw_unit` | Direct prediction minus system actual |
+| `group_sum_error_raw_unit` | Group-sum prediction minus system actual |
+
+### `group_forecasting_system_comparison_metrics.csv`
+
+One row per `evaluation_scope` and `forecast_method`, where the method is the
+selected direct-system forecast or selected group-sum forecast. Columns are
+`prediction_rows`, MAE, RMSE, MAPE, WAPE, mean error, R-squared, MAPE
+usage/exclusion counts, and `negative_prediction_rows`.
+
+### `group_forecasting_run_manifest.csv`
+
+The single-row manifest records `experiment_name`, `experiment_status`,
+the aggregate input basenames, `target`, `unit_description`,
+`prediction_horizon_days`, `forecast_mode`, `segment_definition`, the ordered
+segment labels and series, `models`, `ridge_alpha`, `predictors`,
+`predictor_count`, `selection_scope`, `selection_metric`,
+`linear_ridge_tolerance_percent`, `reused_audit_fraction`,
+`development_rows`, `reused_audit_rows`, `seasonal_backtests`,
+`minimum_training_days`, eligible, development, and reused-audit date
+boundaries, selected model names for all four series, and the NumPy, pandas,
+and scikit-learn versions.
+
+## Trend and Residual Boosting Outputs
+
+Phase B is a comparative retrospective research experiment for the
+whole-system target on D+1. It uses the complete
+`daily_forecasting_features.csv` timeline to construct five past-only trend
+features before applying baseline availability and completeness filters. All
+outputs below are aggregate and contain no consumer identifiers. The official
+private-data experiment is complete. Controlled regeneration completed
+successfully and was independently verified: all 1,096 holiday-feature rows
+passed validation with zero mismatches, and the input and holiday-reference
+SHA-256 fingerprints are recorded in the run manifest and tracked
+[experiment report](experiments/trend-residual-boosting-evaluation.md).
+Development evidence remained unchanged: Linear MAE is approximately 3.312
+million raw units, residual-challenger MAE is approximately 3.469 million raw
+units, and the challenger is approximately 4.7317% worse with wins in only 3
+of 12 development months. On the corrected reused historical audit, Linear MAE
+is approximately 3.724 million raw units and residual-challenger MAE is
+approximately 3.631 million raw units, so the challenger is approximately
+2.4812% better. The reused historical audit is not a fresh unseen test, and
+this corrected improvement does not override the failed development acceptance
+rules. The conclusion remains `residual_challenger_not_supported`.
+Weather-free Linear Regression remains the supported one-day model, and no
+deployment artifact changed. This remains comparative retrospective research.
+The physical meter unit remains unconfirmed, no verified 2025 actuals are
+available, no production deployment occurred, and the evidence makes no causal
+or consumer-level operational claim.
+
+The five appended trend fields are:
+
+| Column | Meaning at forecast origin D |
+|---|---|
+| `consumption_change_1_day` | C(D) minus C(D-1) |
+| `consumption_change_7_days` | C(D) minus C(D-7) |
+| `consumption_mean_gap_7_30` | Completed 7-day mean minus completed 30-day mean |
+| `consumption_slope_7_days` | OLS slope over C(D-6) through C(D) |
+| `consumption_slope_30_days` | OLS slope over C(D-29) through C(D) |
+
+Common prediction and metric values include:
+
+| Column | Meaning |
+|---|---|
+| `window` | Complete outer development month or `reused_historical_audit` |
+| `evaluation_scope` | `development` or `reused_historical_audit` |
+| `model` | One of the five exact fixed model identifiers |
+| `date` | One-day-ahead target date |
+| `actual_consumption_raw_unit` | Reconstructed whole-system target |
+| `predicted_consumption_raw_unit` | Unclipped prediction in raw units |
+| `error_raw_unit` | Prediction minus actual |
+| `mae_raw_unit` | Mean absolute error |
+| `rmse_raw_unit` | Root mean squared error |
+| `mape_percent` | Mean absolute percentage error over nonzero actuals |
+| `wape_percent` | Total absolute error divided by total absolute actual |
+| `mean_error_raw_unit` | Mean signed prediction-minus-actual error |
+| `r2` | R-squared, retained when negative |
+| `negative_prediction_rows` | Predictions below zero, reported without clipping |
+
+### `trend_boosting_modeling_table.csv`
+
+One row per eligible target date. It contains `date`,
+`total_consumption_raw_unit`, the exact ordered
+`BASELINE_PREDICTOR_COLUMNS`, the five trend fields above, and the fixed
+7-day and 30-day local-trend prediction columns. Trend history is built on the
+complete target timeline before incomplete eligible rows are removed.
+
+### `trend_boosting_search_space.csv`
+
+The eight immutable `GradientBoostingRegressor` configurations. Fields record
+`config_id`, `loss`, `n_estimators`, `learning_rate`, `max_depth`,
+`min_samples_leaf`, `subsample`, `alpha`, `max_features`, and
+`random_state`. Direct and residual architectures search the same table
+independently.
+
+### `trend_boosting_inner_windows.csv`
+
+Records `outer_window`, `inner_window`, `train_start`, `train_end`,
+`test_start`, `test_end`, `training_rows`, and `test_rows`. Every inner
+validation month is complete and strictly later than its expanding training
+partition.
+
+### `trend_boosting_inner_metrics.csv`
+
+Records `outer_window`, `architecture`, `inner_window`, `config_id`,
+training and test row counts, the full metric contract,
+`pooled_inner_mae_raw_unit`, and `selected_for_outer_fit`. Pooled inner MAE is
+the tuning criterion; configurations within 0.5% of the best are resolved by
+the locked complexity order.
+
+### `trend_boosting_outer_choices.csv`
+
+One row for each outer window and booster architecture. It records the selected
+configuration and parameter values, pooled inner MAE, and near-tie tolerance.
+Direct and residual choices are independent.
+
+### `trend_boosting_predictions.csv`
+
+The stable identity fields are `window`, `evaluation_scope`, `model`,
+`date`, `actual_consumption_raw_unit`, and
+`predicted_consumption_raw_unit`. Error columns record signed, absolute,
+squared, and percentage error plus MAPE eligibility. Trained rows also identify
+the locked configuration. Residual-challenger rows retain the Linear component
+and residual correction so their sum can be audited.
+
+The five exact model identifiers are `linear_reference`,
+`local_linear_trend_7`, `local_linear_trend_30`,
+`direct_gradient_boosting`, and
+`trend_residual_gradient_boosting`.
+
+### `trend_boosting_fold_metrics.csv`
+
+One row per outer window and model. It records training and test boundaries and
+counts, prediction count, MAE, RMSE, MAPE, WAPE, mean error, R-squared, MAPE
+usage/exclusion counts, and retained negative-prediction count.
+
+### `trend_boosting_summary_metrics.csv`
+
+One pooled row per evaluation scope and model. It records the number of windows
+and predictions, all six metrics, MAPE usage/exclusion counts, and
+negative-prediction count.
+
+### `trend_boosting_acceptance.csv`
+
+One row per predeclared decision rule, with `rule`, `threshold`, `observed`,
+and `passed`. Shared decision fields record development support, audit safety,
+and the final conclusion. The only conclusion values are
+`residual_challenger_supported` and
+`residual_challenger_not_supported`; neither authorizes deployment.
+
+### `trend_boosting_residual_diagnostics.csv`
+
+Development-scope error diagnostics for the Linear reference and final
+residual-challenger prediction. It records prediction counts, lag-1 and lag-7
+error autocorrelation, overprediction and underprediction days, mean absolute
+error, and error standard deviation.
+
+### `trend_boosting_context_metrics.csv`
+
+Linear-versus-residual error comparisons by calendar month, season,
+actual-consumption quartile, and fixed seven-day trend direction. These values
+support the predeclared seasonal-regression rule and interpretation; they are
+not post-hoc tuning inputs.
+
+### `trend_boosting_permutation_importance.csv`
+
+Development-only feature reliance for the direct target and residual target.
+It records `architecture`, `feature`, `evaluated_folds`, the aggregate mean and
+across-fold spread of the MAE increase, rank, scoring rule, random state,
+repeat count, and interpretation.
+
+The two uncertainty-related fields must not be confused:
+
+| Column | Exact meaning |
+|---|---|
+| `evaluated_folds` | Number of development outer folds contributing to the row |
+| `importance_mean_raw_unit` | Mean across development folds of each fold's own mean MAE increase |
+| `fold_std_raw_unit` | Sample standard deviation across development folds of those per-fold mean MAE increases |
+| `repeat_count` | Permutations drawn *within* each fold |
+
+Within-fold permutation-repeat standard deviations are validated internally but
+are deliberately **not** published in this aggregate CSV. `repeat_count`
+therefore describes only the within-fold permutation count and must not be
+interpreted as the source of `fold_std_raw_unit`. This matches the established
+repository convention, where `fold_std_raw_unit` denotes across-fold spread and
+`importance_std_raw_unit` denotes within-fold repeat uncertainty. When only one
+development fold exists, `fold_std_raw_unit` remains NA rather than being
+reported as zero. Importance does not establish causality, and correlated
+predictors can share measured importance.
+
+### `trend_boosting_run_manifest.csv`
+
+The single-row manifest records experiment status, source-content provenance,
+target, unit, one-day horizon, all model IDs, the ordered baseline and
+augmented predictor contracts, split and inner-window settings, fixed search
+and tie rules, acceptance and audit-safety thresholds, selected direct and
+residual configuration IDs, date boundaries, final conclusion, and NumPy,
+pandas, and scikit-learn versions.
+
+Source-content fields are:
+
+| Column | Exact meaning |
+|---|---|
+| `input_filename` | Basename of the complete daily forecasting-feature input; never an absolute path |
+| `input_sha256` | Lowercase 64-character SHA-256 of the input file bytes, calculated by streaming before evaluation |
+| `holiday_reference_filename` | Basename of the reviewed holiday-reference input; never an absolute path |
+| `holiday_reference_sha256` | Lowercase 64-character SHA-256 of the holiday-reference bytes, calculated by streaming before evaluation |
+| `holiday_feature_rows_checked` | Number of input dates checked across all four holiday columns before evaluation |
+| `holiday_feature_mismatch_count` | Zero for every successful run; any mismatch aborts before evaluation or output creation |
+
+The holiday check covers `is_public_holiday`, `is_religious_holiday`,
+`is_day_before_public_holiday`, and `is_day_after_public_holiday`. Expected
+values are reconstructed from the complete reviewed reference, including
+adjacency to a holiday immediately outside the input date range. Accepted
+stored forms are Boolean values, numeric `1`/`0`, and case-insensitive strings
+`true`/`false`/`1`/`0` with optional surrounding whitespace. No other value is
+silently coerced. The same verified basenames, digests, row count, and zero
+mismatch count appear in the generated Markdown report without rereading either
+file for report metadata.
+
+It also records the paired seven-day block-bootstrap diagnostic, whose sign
+orientation is fixed:
+
+| Column | Exact meaning |
+|---|---|
+| `bootstrap_mae_difference_raw_unit` | Mean residual-challenger absolute error minus mean Linear-reference absolute error, over development dates paired by date |
+| `bootstrap_ci_lower_raw_unit` | 2.5th percentile of the resampled paired difference |
+| `bootstrap_ci_upper_raw_unit` | 97.5th percentile of the resampled paired difference |
+
+Negative values favour the trend-residual challenger and positive values favour
+Linear Regression, matching the `challenger_mae_minus_linear_mae` orientation
+used by the earlier stronger-model experiment. The bootstrap is descriptive
+only: it never alters tuning, configuration selection, or any acceptance rule.
 
 ## Weather Fields
 

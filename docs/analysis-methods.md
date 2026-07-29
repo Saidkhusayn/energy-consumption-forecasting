@@ -48,7 +48,7 @@ Known-in-advance features include a linear time index, annual sine/cosine terms 
 
 `BASELINE_PREDICTOR_COLUMNS` is the supported first-model contract. It excludes raw ordinal calendar values, the optional 365-day lag, rolling minima/maxima, current-day diagnostics, and other highly correlated optional fields. `baseline_training_dataset.csv` keeps only complete rows for this contract. The full feature table retains early dates with missing historical features and provides short-term, baseline, and yearly availability flags.
 
-Current-day reporting and quality fields are retained as diagnostic context, not treated as past-only predictors. Current-day reporting ratios are omitted. Centered anomaly features, current-inclusive EDA rolling averages, and consumer segments assigned from full-period behavior are also excluded. Consumer segments would require recalculation using training-period-only information before predictive use.
+Current-day reporting and quality fields are retained as diagnostic context, not treated as past-only predictors. Current-day reporting ratios are omitted. Centered anomaly features, current-inclusive EDA rolling averages, and consumer segments assigned from full-period behavior are also excluded. Phase A may use the fixed segment labels to define retrospective aggregate target series, but the labels remain excluded from predictors. Operational group assignment would require training-period-only or otherwise point-in-time-safe recalculation.
 
 Same-day observed weather is not in the forecasting predictor contract or the
 baseline training table. When the optional weather file is present, observed
@@ -94,6 +94,83 @@ observations. It remains retrospective research until the source, station, and
 observation release timing are confirmed. No target-day realized weather is a
 model predictor.
 
+## Classical Multi-Horizon Evaluation
+
+The classical workflow predicts the individual daily system total on D + h for
+horizons 1, 3, 6, 7, 14, 30, and 60 days. It is distinct from the weekly Phase
+W1 target, which is one cumulative total over D + 1 through D + 7.
+
+Forecast origins are chronological calendar month ends. Training ends on D,
+and every model creates a complete 60-step path before actual targets are
+joined. A development origin is eligible only when its D + 60 target remains
+within development and before the reused historical audit. All models use the
+same origins and horizons.
+
+The fixed research specifications are previous-day persistence, repeated
+weekly seasonal persistence, ARIMA `(2, 1, 2)`, and weekly SARIMA with
+nonseasonal order `(1, 1, 1)` and seasonal order `(1, 0, 1, 7)`. There is no
+order search, tuning, weather input, or exogenous regressor. Results include
+MAE, RMSE, zero-safe MAPE, WAPE, mean error, and R-squared. Full definitions are
+in
+[classical-multi-horizon-forecasting.md](classical-multi-horizon-forecasting.md).
+
+## Retrospective Fixed-Segment Forecasting
+
+Phase A is a **retrospective fixed-segment forecasting experiment** for the
+Whole system, Low use, Medium use, and High use daily aggregate series. The
+target for every series is consumption on D + 1. All four series use the same
+eligible dates, ordered 80/20 split, and twelve complete monthly development
+windows.
+
+The experiment uses an explicit 19-predictor contract: a time index, two annual
+sine/cosine harmonics, Tuesday-Sunday indicators, 1/7/14/30-day lags, and
+shifted complete 7/30-day rolling means and standard deviations. Target-derived
+features are built independently from each series' complete daily history
+before incomplete rows are removed. No consumer identity, segment label,
+reporting, weather, holiday, balance, or payment field is a predictor.
+
+Previous-Day Persistence, standardized Linear Regression, and standardized
+Ridge Regression are compared separately for each series. Selection uses
+pooled development MAE only. Persistence is retained when it has the lowest
+MAE; otherwise Linear is preferred when the Linear and Ridge MAEs differ by no
+more than 0.5%, and the lower-MAE trained candidate is used outside that
+tolerance. Selections are frozen before the reused historical audit.
+
+The selected Whole system forecast is compared with the sum of the selected
+Low use, Medium use, and High use forecasts on identical dates. Segment
+membership comes from fixed full-period quartiles and is used only to define
+retrospective target series. It is not an operational point-in-time-safe
+assignment method. Full contracts are in
+[group-forecasting.md](group-forecasting.md).
+
+## Trend and Residual Gradient Boosting
+
+Phase B evaluates the whole-system target on D+1 without changing the existing
+baseline predictor contract. Five explicit signals are derived from the full
+completed target history through D before eligible-row filtering:
+C(D)-C(D-1), C(D)-C(D-7), the difference between completed 7-day and 30-day
+means, and OLS slopes over the completed 7-day and 30-day windows. The two
+slopes also define fixed local-linear-trend comparator forecasts by
+extrapolating their fitted lines one step.
+
+Direct and trend-residual `GradientBoostingRegressor` architectures receive the
+33 baseline predictors plus these five signals. Direct boosting predicts the
+target. Residual boosting first fits the fixed standardized Linear Regression
+reference, calculates in-sample residual targets within that training
+partition, and fits the booster to the residual. Both stages are reconstructed
+inside every chronological inner fold and outer refit; no future or globally
+precomputed residual enters training.
+
+Each architecture searches the existing locked eight configurations
+independently inside every outer training partition. Pooled inner MAE chooses
+the configuration, with a 0.5% near-tie resolved by the fixed simpler-model
+ordering. Development acceptance and the reused-audit safety veto are
+predeclared. Negative predictions are reported without clipping. The only
+conclusions are `residual_challenger_supported` and
+`residual_challenger_not_supported`; this research workflow does not update the
+operational model. Full details are in
+[trend-residual-boosting.md](trend-residual-boosting.md).
+
 ## Spike and Drop Candidates
 
 The detector uses a centered 29-day rolling median. Deviation is divided by `1.4826 * rolling MAD`, where MAD is the rolling median absolute deviation. Scores of at least `4.5` are spikes and scores of at most `-4.5` are drops.
@@ -108,7 +185,11 @@ Each consumer's average daily use is total valid interval consumption divided by
 - Medium use: between the 25th and 75th percentiles
 - High use: above the 75th percentile
 
-Fixed segments allow meaningful comparisons over time. They are descriptive consumption groups, not income, tariff, or payment-risk categories.
+Fixed segments allow meaningful retrospective comparisons over time. They are
+descriptive consumption groups, not income, tariff, or payment-risk
+categories. Phase A may use these labels to define aggregate target series, but
+never as predictors; operational group forecasting would require an as-of
+segment-assignment policy.
 
 ## Temperature Analysis
 

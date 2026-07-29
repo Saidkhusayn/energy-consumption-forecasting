@@ -141,10 +141,124 @@ denominator rejection are reported for each monthly window and for pooled
 seasonal and reused-audit scopes. Full definitions and generated schemas are in
 [weekly-forecasting.md](weekly-forecasting.md).
 
-The implementation is ready for synthetic verification, but no official
-private-data weekly results have been generated or recorded. A future official
-run must use committed code and a Git-verified clean working tree. Phase W1
-does not include a trained weekly model or weather comparison.
+The official private-data weekly evaluation has been completed from committed
+code with a Git-verified clean working tree. The tracked
+[weekly experiment report](experiments/weekly-baseline-evaluation.md) records
+the measured origins, windows, and metrics. Phase W1 does not include a trained
+weekly model or weather comparison.
+
+## Direct Multi-Horizon Classical Workflow
+
+`energy-evaluate-classical` evaluates direct daily targets at D + 1, D + 3,
+D + 6, D + 7, D + 14, D + 30, and D + 60. Each target is the daily system
+total on that exact future date. It is not the cumulative next-seven-day total
+used by the weekly workflow.
+
+The evaluator uses chronological month-end origins. Training ends on origin D,
+and persistence, ARIMA, and SARIMA produce a full 60-day path without receiving
+future actual values. Development origins are permitted only when D + 60
+remains before the reused-audit boundary. The final twelve qualifying
+development origins and every qualifying reused-audit month end are evaluated
+on identical model/horizon dates.
+
+ARIMA `(2, 1, 2)` and weekly SARIMA `(1, 1, 1) x (1, 0, 1, 7)` are fixed
+research specifications with no search or tuning. They are compared with
+constant previous-day persistence and repeated weekly seasonal persistence.
+Metrics include MAE, RMSE, zero-safe MAPE, WAPE, mean error, and R-squared.
+
+The official private-data experiment is complete. The tracked
+[experiment report](experiments/classical-multi-horizon-evaluation.md) shows
+that D+1 is the strongest horizon in the aggregate development results. D+3 to
+D+7 forecasts are progressively less reliable than D+1. They may remain useful
+as short-range research estimates, but uncertainty and error increase with
+horizon; this does not claim strict monotonic degradation for every model or
+every audit origin. Fixed-origin D+14 to D+60 forecasts are weak. No model
+dominates every horizon, and negative long-horizon R-squared results remain
+visible. These fixed-origin paths must not be confused with rolling one-day
+operation. Results remain in raw meter units, the reused historical audit is
+not a fresh unseen test, and the workflow creates no verified 2025 accuracy
+claim. See
+[classical-multi-horizon-forecasting.md](classical-multi-horizon-forecasting.md).
+
+## Retrospective Fixed-Segment Workflow
+
+Phase A adds a **retrospective fixed-segment forecasting experiment** for
+one-day-ahead Whole system, Low use, Medium use, and High use aggregate targets.
+It uses a dedicated 19-column calendar and per-series consumption-history
+contract rather than changing the 33-column operational system predictor
+contract.
+
+Every lag and rolling feature is built separately from its series' complete
+daily history before eligibility filtering. All four series share the same
+ordered 80/20 split and twelve complete monthly development windows.
+Previous-Day Persistence, standardized Linear Regression, and standardized
+Ridge Regression are compared with pooled development MAE. Persistence is
+selected when it is lowest; otherwise Linear is preferred when Linear and Ridge
+are within 0.5%. The locked selections are then described on the reused
+historical audit.
+
+The selected direct-system forecast is compared with the date-aligned sum of
+the three selected group forecasts. Full-period segment membership defines
+retrospective target series only; it is excluded from model inputs and does not
+provide a point-in-time-safe operational group assignment. The official
+private-data experiment is complete. The tracked
+[experiment report](experiments/group-forecasting-evaluation.md) shows that
+these retrospective groups add diagnostic value, but the group-sum forecast did
+not materially improve aggregate accuracy. The evidence does not justify
+replacing the direct system forecast or support an operational consumer-level
+claim. See [group-forecasting.md](group-forecasting.md).
+
+## Trend and Residual Boosting Research Workflow
+
+`energy-evaluate-trend-boosting` is a separate comparative retrospective
+research workflow for the whole-system target on D+1. It does not change the
+existing 33-column baseline contract or the selected operational model.
+
+Five completed-history features are constructed on the full daily target
+timeline before eligibility filtering: one-day and seven-day changes, the
+completed 7-day versus 30-day mean gap, and OLS slopes over completed 7-day and
+30-day windows. Direct and residual boosters receive those five fields in
+addition to `BASELINE_PREDICTOR_COLUMNS`. The fixed local-trend comparators use
+the fitted 7-day or 30-day OLS line and extrapolate it one day; they do not
+receive target-day values.
+
+Both booster architectures use the existing locked eight-configuration search
+space and are tuned independently within chronological inner months of every
+outer development training partition. The residual architecture refits
+StandardScaler and Linear Regression, reconstructs its in-sample residual
+target, and fits the residual booster separately inside every partition. No
+global residual vector, audit result, or future value can affect development
+tuning.
+
+Development support requires at least 2% pooled MAE improvement over Linear
+Regression, at least 7 monthly wins, no season more than 10% worse, absolute
+bias increase no greater than 250,000 raw units, and deterministic output. The
+reused historical audit then applies a finite-prediction and no-more-than-10%
+MAE-regression safety veto. Negative predictions are counted, not clipped.
+The workflow can report only `residual_challenger_supported` or
+`residual_challenger_not_supported`; neither is a deployment approval.
+
+The official private-data experiment is complete. Controlled regeneration
+completed successfully and was independently verified: all 1,096
+holiday-feature rows passed validation with zero mismatches, and the input and
+holiday-reference SHA-256 fingerprints are recorded in the run manifest and
+tracked
+[experiment report](experiments/trend-residual-boosting-evaluation.md).
+Development evidence remained unchanged: Linear MAE is approximately 3.312
+million raw units, residual-challenger MAE is approximately 3.469 million raw
+units, and the challenger is approximately 4.7317% worse with wins in only 3
+of 12 development months. On the corrected reused historical audit, Linear MAE
+is approximately 3.724 million raw units and residual-challenger MAE is
+approximately 3.631 million raw units, so the challenger is approximately
+2.4812% better. The reused historical audit is not a fresh unseen test, and
+this corrected improvement does not override the failed development acceptance
+rules. The conclusion remains `residual_challenger_not_supported`.
+Weather-free Linear Regression remains the supported one-day model, and no
+deployment artifact changed. This remains comparative retrospective research.
+The physical meter unit remains unconfirmed, no verified 2025 actuals are
+available, no production deployment occurred, and the evidence makes no causal
+or consumer-level operational claim. See
+[trend-residual-boosting.md](trend-residual-boosting.md).
 
 ## Baseline Feature Groups
 
@@ -176,14 +290,14 @@ comparison.
 
 - Same-day consumption, reporting counts, and quality flags
 - Current-inclusive EDA rolling averages and centered anomaly fields
-- Consumer segments calculated from the full observation period
+- Consumer segment labels calculated from the full observation period
 - Same-day observed weather
 
 The Step 1 naive evaluation is narrower still: it uses only `date`, the target,
 and the three fixed past-target columns listed above. It does not use any
 calendar, holiday, reporting, quality, balance, payment, or weather feature.
 
-Lagged observed weather is included only as a retrospective, past-dated forecasting experiment. Its station/location and original source remain unconfirmed, and observed target-date weather is not a valid forecast-time input. Even the prior-day fields assume that the observation was finalized before the forecast issue cutoff; the current export has no observation-release timestamp with which to verify that operational assumption. Production same-day or future weather features require archived forecasts with explicit issue and valid times. Consumer segments require training-period-only recalculation before predictive use.
+Lagged observed weather is included only as a retrospective, past-dated forecasting experiment. Its station/location and original source remain unconfirmed, and observed target-date weather is not a valid forecast-time input. Even the prior-day fields assume that the observation was finalized before the forecast issue cutoff; the current export has no observation-release timestamp with which to verify that operational assumption. Production same-day or future weather features require archived forecasts with explicit issue and valid times. Phase A uses fixed full-period segments only to define retrospective aggregate targets, never as predictors. Operational group assignment would require training-period-only or otherwise point-in-time-safe segment calculation.
 
 ## Interpretation and Current Modeling Status
 
@@ -197,6 +311,13 @@ operationally available on its assigned calendar date.
 The project has no verified 2025 actual system consumption, so no 2025 forecast
 accuracy can be reported. The separate naive experiment establishes reference
 scores for its three fixed rules.
+
+The fixed-segment experiment is complete. Its retrospective groups add
+diagnostic value, but the group-sum forecast did not materially improve
+aggregate accuracy. These results do not justify replacing the direct system
+forecast. Full-period group membership uses information beyond earlier
+forecast dates, so it does not support an operational point-in-time
+segmentation or consumer-level claim.
 
 The modeling workflow now includes twelve complete monthly expanding-window
 development backtests, standardized Linear Regression and Ridge Regression
