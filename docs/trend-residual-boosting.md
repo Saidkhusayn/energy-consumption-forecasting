@@ -8,17 +8,27 @@ trend signals and a gradient-boosting correction to the established Linear
 Regression reference improve development error under the existing
 chronological evaluation protocol.
 
-The official private-data experiment is complete. The tracked
-[experiment report](experiments/trend-residual-boosting-evaluation.md) records
-development Linear MAE of approximately 3.312 million raw units and
-residual-challenger MAE of approximately 3.469 million raw units. The
-challenger was approximately 4.7317% worse with only 3 of 12 monthly wins, so
-the conclusion is `residual_challenger_not_supported`. The current reused-audit
-numbers are scheduled for controlled regeneration because the ignored feature
-input contained a stale holiday flag; they must not be presented as final. The
-development conclusion remains unchanged, and no deployment artifact changed.
-The experiment does not replace, retrain, or deploy the repository's selected
-operational model.
+The official private-data experiment is complete. Controlled regeneration
+completed successfully and was independently verified: all 1,096
+holiday-feature rows passed validation with zero mismatches, and the input and
+holiday-reference SHA-256 fingerprints are recorded in the run manifest and
+tracked
+[experiment report](experiments/trend-residual-boosting-evaluation.md).
+Development evidence remained unchanged: Linear MAE is approximately 3.312
+million raw units, residual-challenger MAE is approximately 3.469 million raw
+units, and the challenger is approximately 4.7317% worse with wins in only 3
+of 12 development months. On the corrected reused historical audit, Linear MAE
+is approximately 3.724 million raw units and residual-challenger MAE is
+approximately 3.631 million raw units, so the challenger is approximately
+2.4812% better. The reused historical audit is not a fresh unseen test, and
+this corrected improvement does not override the failed development acceptance
+rules. The conclusion remains `residual_challenger_not_supported`.
+Weather-free Linear Regression remains the supported one-day model, and no
+deployment artifact changed. This remains comparative retrospective research.
+The physical meter unit remains unconfirmed, no verified 2025 actuals are
+available, no production deployment occurred, and the evidence makes no causal
+or consumer-level operational claim. The experiment does not replace, retrain,
+or deploy the repository's selected operational model.
 
 ## Command and Defaults
 
@@ -253,9 +263,14 @@ It also creates three aggregate figures:
 
 The completed
 [experiment report](experiments/trend-residual-boosting-evaluation.md) contains
-the development evidence and the current reused-audit evidence. Because the
-reused-audit input contained a stale holiday flag, those audit numbers are
-scheduled for controlled regeneration and must not be presented as final.
+the unchanged development evidence and corrected reused-audit evidence.
+Controlled regeneration completed successfully and was independently verified.
+The corrected reused historical audit records Linear MAE of approximately 3.724
+million raw units and residual-challenger MAE of approximately 3.631 million
+raw units, so the challenger is approximately 2.4812% better. This reused
+historical audit is not a fresh unseen test and does not override the failed
+development acceptance rules; the conclusion remains
+`residual_challenger_not_supported`, and no deployment artifact changed.
 Detailed generated CSVs remain ignored. When `--output-dir` points elsewhere,
 verify that destination's ignore policy before running and never stage private
 generated data.
@@ -273,7 +288,11 @@ generated data.
   correlated.
 - The reused historical audit is not a fresh unseen test.
 - No verified 2025 actual target data exists.
-- The current reused-audit numbers require controlled regeneration after the
-  stale holiday input was discovered; the development conclusion remains
-  `residual_challenger_not_supported`.
+- Controlled regeneration completed successfully. The corrected reused
+  historical audit records Linear MAE of approximately 3.724 million raw units
+  and residual-challenger MAE of approximately 3.631 million raw units, so the
+  challenger is approximately 2.4812% better. This is not a fresh unseen test
+  and does not override the failed development acceptance rules; the conclusion
+  remains `residual_challenger_not_supported`, and no deployment artifact
+  changed.
 - Phase B does not change the deployed model or create an operational forecast.

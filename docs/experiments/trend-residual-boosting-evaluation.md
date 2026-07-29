@@ -2,16 +2,25 @@
 
 ## Experiment Metadata
 
-- Evaluation date: `2026-07-28`
-- Source commit: `c8d4b2298834ba43a99c4f246774ac70affd5319`
+- Evaluation date: `2026-07-29`
+- Source commit: `688d1cbeeb6fec01196b04f4eab88756abacb4fc`
 - Source working tree: `clean`
 - Input file: `daily_forecasting_features.csv`
+- Input SHA-256: `108dcaabe0cde1f0e230c991c9b07e04711b727fd83fbcf022408fefab587954`
+- Holiday reference: `uzbekistan_public_holidays_2022_2025.csv`
+- Holiday reference SHA-256: `2420dac86ed2325a0082f6e2450a77a5c598a43d099ec121ae3abed739f9995a`
+- Holiday feature rows checked: `1096`
+- Holiday feature mismatches: `0`
 - Target: `total_consumption_raw_unit` one calendar day ahead
 - Unit: raw units; the physical meter unit remains unconfirmed
 - Status: retrospective research evaluation
 
 The results were produced from the committed revision shown above with a
 Git-verified clean working tree.
+Before model evaluation, every stored holiday flag was reconstructed from the
+reviewed reference and compared across all input dates. The zero mismatch count
+and the two streaming SHA-256 fingerprints above are the same verified values
+carried in the in-memory run manifest.
 
 ## Target and Candidate Models
 
@@ -123,11 +132,11 @@ and is not a fresh unseen test.
 | development | Local Linear Trend — 30 Days | 366 | 9.505 | 13.240 | 9.670% | 9.956% | 0.062 | 0.6053 | 366 | 0 | 0 |
 | development | Direct Gradient Boosting | 366 | 3.485 | 5.039 | 3.485% | 3.650% | -0.041 | 0.9428 | 366 | 0 | 0 |
 | development | Trend + Residual Gradient Boosting | 366 | 3.469 | 4.908 | 3.575% | 3.633% | 0.162 | 0.9458 | 366 | 0 | 0 |
-| reused_historical_audit | Linear Regression | 214 | 3.721 | 5.361 | 3.493% | 3.626% | -0.560 | 0.9563 | 214 | 0 | 0 |
+| reused_historical_audit | Linear Regression | 214 | 3.724 | 5.361 | 3.494% | 3.628% | -0.558 | 0.9562 | 214 | 0 | 0 |
 | reused_historical_audit | Local Linear Trend — 7 Days | 214 | 6.238 | 8.508 | 6.085% | 6.078% | 0.039 | 0.8898 | 214 | 0 | 0 |
 | reused_historical_audit | Local Linear Trend — 30 Days | 214 | 10.679 | 13.751 | 10.212% | 10.405% | 0.316 | 0.7122 | 214 | 0 | 0 |
 | reused_historical_audit | Direct Gradient Boosting | 214 | 3.932 | 5.557 | 3.688% | 3.831% | -0.406 | 0.9530 | 214 | 0 | 0 |
-| reused_historical_audit | Trend + Residual Gradient Boosting | 214 | 3.632 | 5.172 | 3.408% | 3.539% | -0.536 | 0.9593 | 214 | 0 | 0 |
+| reused_historical_audit | Trend + Residual Gradient Boosting | 214 | 3.631 | 5.172 | 3.407% | 3.538% | -0.533 | 0.9593 | 214 | 0 | 0 |
 
 MAE is the primary comparison metric. RMSE gives larger misses more weight.
 MAPE excludes only zero actual values and reports the exclusions. WAPE is total
@@ -144,7 +153,7 @@ negative and does not by itself establish forecast quality.
 | maximum_seasonal_mae_regression | <=10.00% | 8.08582 | True | False | True | residual_challenger_not_supported |
 | absolute_bias_increase_raw_unit | <=250000 | 129,790 | True | False | True | residual_challenger_not_supported |
 | deterministic_development_predictions | required | True | True | False | True | residual_challenger_not_supported |
-| reused_historical_audit_safety_veto | finite and residual MAE no more than 10.00% worse than Linear | linear_mae=3721381.63373;residual_mae=3632079.58546;finite=True | True | False | True | residual_challenger_not_supported |
+| reused_historical_audit_safety_veto | finite and residual MAE no more than 10.00% worse than Linear | linear_mae=3723530.49686;residual_mae=3631143.6942;finite=True | True | False | True | residual_challenger_not_supported |
 
 The table records development support and reused-audit safety separately. The
 final research conclusion is `residual_challenger_supported` only when every
@@ -250,6 +259,11 @@ acceptance rule.
 | experiment_name | trend_residual_boosting_evaluation |
 | experiment_status | comparative retrospective research experiment |
 | input_filename | daily_forecasting_features.csv |
+| input_sha256 | 108dcaabe0cde1f0e230c991c9b07e04711b727fd83fbcf022408fefab587954 |
+| holiday_reference_filename | uzbekistan_public_holidays_2022_2025.csv |
+| holiday_reference_sha256 | 2420dac86ed2325a0082f6e2450a77a5c598a43d099ec121ae3abed739f9995a |
+| holiday_feature_rows_checked | 1096 |
+| holiday_feature_mismatch_count | 0 |
 | target | total_consumption_raw_unit |
 | unit_description | raw meter units |
 | prediction_horizon_days | 1 |
@@ -326,6 +340,7 @@ repository reporting convention. This phase produces no model binary.
 - No verified 2025 actual target data exists.
 - The search space is fixed and deliberately limited rather than exhaustive.
 - No deployment artifact or operational prediction command is changed.
-- No forecasting improvement should be claimed before the official
-  provenance-verified run records the measured evidence.
+- Any forecasting-improvement claim must be supported by the recorded
+  development acceptance evidence; it remains retrospective research and is
+  not deployment approval.
 - Permutation importance is associative and does not establish causality.

@@ -232,16 +232,27 @@ MAE-regression safety veto. Negative predictions are counted, not clipped.
 The workflow can report only `residual_challenger_supported` or
 `residual_challenger_not_supported`; neither is a deployment approval.
 
-The official private-data experiment is complete. The tracked
-[experiment report](experiments/trend-residual-boosting-evaluation.md) records
-development Linear MAE of approximately 3.312 million raw units and
-residual-challenger MAE of approximately 3.469 million raw units. The
-challenger was approximately 4.7317% worse with only 3 of 12 monthly wins, so
-the conclusion is `residual_challenger_not_supported`. The current reused-audit
-numbers are scheduled for controlled regeneration because the ignored feature
-input contained a stale holiday flag; they must not be presented as final. The
-development conclusion remains unchanged, and no deployment artifact changed.
-See [trend-residual-boosting.md](trend-residual-boosting.md).
+The official private-data experiment is complete. Controlled regeneration
+completed successfully and was independently verified: all 1,096
+holiday-feature rows passed validation with zero mismatches, and the input and
+holiday-reference SHA-256 fingerprints are recorded in the run manifest and
+tracked
+[experiment report](experiments/trend-residual-boosting-evaluation.md).
+Development evidence remained unchanged: Linear MAE is approximately 3.312
+million raw units, residual-challenger MAE is approximately 3.469 million raw
+units, and the challenger is approximately 4.7317% worse with wins in only 3
+of 12 development months. On the corrected reused historical audit, Linear MAE
+is approximately 3.724 million raw units and residual-challenger MAE is
+approximately 3.631 million raw units, so the challenger is approximately
+2.4812% better. The reused historical audit is not a fresh unseen test, and
+this corrected improvement does not override the failed development acceptance
+rules. The conclusion remains `residual_challenger_not_supported`.
+Weather-free Linear Regression remains the supported one-day model, and no
+deployment artifact changed. This remains comparative retrospective research.
+The physical meter unit remains unconfirmed, no verified 2025 actuals are
+available, no production deployment occurred, and the evidence makes no causal
+or consumer-level operational claim. See
+[trend-residual-boosting.md](trend-residual-boosting.md).
 
 ## Baseline Feature Groups
 
