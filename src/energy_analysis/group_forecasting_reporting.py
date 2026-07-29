@@ -764,7 +764,7 @@ def _selected_metric_table(metrics: pd.DataFrame) -> str:
     )
 
 
-def _system_metric_table(metrics: pd.DataFrame) -> str:
+def _prepare_system_metric_frame(metrics: pd.DataFrame) -> pd.DataFrame:
     _require_columns(
         metrics,
         _SYSTEM_COMPARISON_METRIC_COLUMNS,
@@ -803,6 +803,18 @@ def _system_metric_table(metrics: pd.DataFrame) -> str:
         ["_scope_order", "_method_order"],
         kind="mergesort",
     )
+    ordered = _validated_finite_numeric(
+        ordered,
+        ("mae_raw_unit",),
+        table_name="System comparison metrics",
+    )
+    if (ordered["mae_raw_unit"] < 0).any():
+        raise ValueError("System comparison MAE values must be nonnegative")
+    return ordered
+
+
+def _system_metric_table(metrics: pd.DataFrame) -> str:
+    ordered = _prepare_system_metric_frame(metrics)
     labels = {
         "direct_system": "Direct system forecast",
         "sum_of_selected_groups": "Sum of selected group forecasts",
@@ -834,6 +846,75 @@ def _system_metric_table(metrics: pd.DataFrame) -> str:
             "R²",
         ),
         rows,
+    )
+
+
+def _system_relative_mae_sentence(
+    metrics: pd.DataFrame,
+    *,
+    scope: str,
+    scope_label: str,
+) -> str:
+    scoped = metrics.loc[metrics["evaluation_scope"].eq(scope)]
+    direct_mae = float(
+        scoped.loc[
+            scoped["forecast_method"].eq("direct_system"),
+            "mae_raw_unit",
+        ].iloc[0]
+    )
+    group_sum_mae = float(
+        scoped.loc[
+            scoped["forecast_method"].eq("sum_of_selected_groups"),
+            "mae_raw_unit",
+        ].iloc[0]
+    )
+    if direct_mae <= 0:
+        raise ValueError(
+            "Direct-system MAE must be positive to calculate a relative "
+            "group-sum difference"
+        )
+
+    difference_percent = (
+        abs(group_sum_mae - direct_mae) / direct_mae * 100
+    )
+    if group_sum_mae < direct_mae:
+        comparison = (
+            f"approximately **{difference_percent:.2f}% lower** than"
+        )
+    elif group_sum_mae > direct_mae:
+        comparison = (
+            f"approximately **{difference_percent:.2f}% higher** than"
+        )
+    else:
+        return (
+            f"In {scope_label}, the group-sum MAE equals the direct-system "
+            "MAE (**0.00% relative difference**)."
+        )
+    return (
+        f"In {scope_label}, the group-sum MAE is {comparison} the "
+        "direct-system MAE."
+    )
+
+
+def _system_metric_interpretation(metrics: pd.DataFrame) -> str:
+    ordered = _prepare_system_metric_frame(metrics)
+    development = _system_relative_mae_sentence(
+        ordered,
+        scope=DEVELOPMENT_SCOPE,
+        scope_label="development",
+    )
+    reused_audit = _system_relative_mae_sentence(
+        ordered,
+        scope=REUSED_AUDIT_SCOPE,
+        scope_label="the reused historical audit",
+    )
+    return (
+        f"{development} {reused_audit}\n\n"
+        "These relative differences provide no material aggregate accuracy "
+        "improvement. The retrospective groups add diagnostic value only; "
+        "this evidence does not justify replacing the direct system forecast. "
+        "Because membership uses full-period behaviour, the segmentation is "
+        "not operational point-in-time safe."
     )
 
 
@@ -876,6 +957,9 @@ def build_group_forecasting_experiment_markdown(
         artifacts.selected_series_metrics
     )
     system_metrics = _system_metric_table(
+        artifacts.system_comparison_metrics
+    )
+    system_interpretation = _system_metric_interpretation(
         artifacts.system_comparison_metrics
     )
     manifest = _manifest_table(artifacts.run_manifest)
@@ -979,6 +1063,8 @@ consumer behaviour.
 ## Direct-System vs Group-Sum Results
 
 {system_metrics}
+
+{system_interpretation}
 
 ## Metric Definitions
 

@@ -684,6 +684,97 @@ def test_markdown_records_provenance_results_outputs_and_limitations() -> None:
     assert "no consumer" in markdown.lower()
 
 
+def test_markdown_interprets_relative_system_mae_from_artifacts() -> None:
+    artifacts = synthetic_artifacts()
+    synthetic_maes = {
+        (DEVELOPMENT_SCOPE, "direct_system"): 1_000_000.0,
+        (DEVELOPMENT_SCOPE, "sum_of_selected_groups"): 998_800.0,
+        (REUSED_AUDIT_SCOPE, "direct_system"): 2_000_000.0,
+        (REUSED_AUDIT_SCOPE, "sum_of_selected_groups"): 1_996_000.0,
+    }
+    for (scope, method), mae in synthetic_maes.items():
+        row = artifacts.system_comparison_metrics[
+            "evaluation_scope"
+        ].eq(scope) & artifacts.system_comparison_metrics[
+            "forecast_method"
+        ].eq(method)
+        artifacts.system_comparison_metrics.loc[row, "mae_raw_unit"] = mae
+
+    expected_differences = {}
+    for scope in (DEVELOPMENT_SCOPE, REUSED_AUDIT_SCOPE):
+        direct_mae = synthetic_maes[(scope, "direct_system")]
+        group_sum_mae = synthetic_maes[
+            (scope, "sum_of_selected_groups")
+        ]
+        assert group_sum_mae < direct_mae
+        expected_differences[scope] = (
+            (direct_mae - group_sum_mae) / direct_mae * 100
+        )
+
+    markdown = build_group_forecasting_experiment_markdown(
+        artifacts,
+        git_commit=VALID_COMMIT,
+        source_working_tree_state=CLEAN_WORKING_TREE_STATE,
+        system_input_filename="daily_system_consumption.csv",
+        segment_input_filename="daily_consumption_by_segment.csv",
+        evaluation_date=date(2026, 7, 28),
+    )
+    comparison_section = markdown.split(
+        "## Direct-System vs Group-Sum Results",
+        maxsplit=1,
+    )[1].split("## Metric Definitions", maxsplit=1)[0]
+
+    assert (
+        f"{expected_differences[DEVELOPMENT_SCOPE]:.2f}% lower"
+        in comparison_section
+    )
+    assert (
+        f"{expected_differences[REUSED_AUDIT_SCOPE]:.2f}% lower"
+        in comparison_section
+    )
+    assert "no material aggregate accuracy improvement" in comparison_section
+    assert "retrospective groups add diagnostic value only" in comparison_section
+    assert (
+        "does not justify replacing the direct system forecast"
+        in comparison_section
+    )
+    assert "not operational point-in-time safe" in comparison_section
+    assert "deployment" not in comparison_section.lower()
+
+
+def test_markdown_system_mae_direction_is_artifact_driven() -> None:
+    artifacts = synthetic_artifacts()
+    metrics = artifacts.system_comparison_metrics
+    direct_row = metrics["evaluation_scope"].eq(
+        DEVELOPMENT_SCOPE
+    ) & metrics["forecast_method"].eq("direct_system")
+    group_sum_row = metrics["evaluation_scope"].eq(
+        DEVELOPMENT_SCOPE
+    ) & metrics["forecast_method"].eq("sum_of_selected_groups")
+    metrics.loc[direct_row, "mae_raw_unit"] = 1_000_000.0
+    metrics.loc[group_sum_row, "mae_raw_unit"] = 1_001_200.0
+
+    expected_difference = (
+        (1_001_200.0 - 1_000_000.0) / 1_000_000.0 * 100
+    )
+    markdown = build_group_forecasting_experiment_markdown(
+        artifacts,
+        git_commit=VALID_COMMIT,
+        source_working_tree_state=CLEAN_WORKING_TREE_STATE,
+        system_input_filename="daily_system_consumption.csv",
+        segment_input_filename="daily_consumption_by_segment.csv",
+        evaluation_date=date(2026, 7, 28),
+    )
+    comparison_section = markdown.split(
+        "## Direct-System vs Group-Sum Results",
+        maxsplit=1,
+    )[1].split("## Metric Definitions", maxsplit=1)[0]
+
+    assert (
+        f"{expected_difference:.2f}% higher" in comparison_section
+    )
+
+
 def test_report_writer_uses_same_artifacts_and_basename_metadata(
     tmp_path: Path,
 ) -> None:

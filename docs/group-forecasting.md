@@ -7,9 +7,13 @@ whether separate one-day-ahead forecasts for the existing Low use, Medium use,
 and High use aggregate series provide a useful alternative to forecasting the
 whole system directly.
 
-The implementation and synthetic verification belong in this phase. Official
-private-data results have not yet been generated or recorded. This workflow
-does not replace the selected operational system model.
+The official private-data experiment is complete. The tracked
+[experiment report](experiments/group-forecasting-evaluation.md) shows that
+these retrospective full-period quartile groups add diagnostic value, but the
+group-sum forecast did not materially improve aggregate accuracy. The evidence
+does not justify replacing the direct system forecast or the selected
+operational system model, and it makes no operational point-in-time
+segmentation or consumer-level claim.
 
 ## Command and Defaults
 

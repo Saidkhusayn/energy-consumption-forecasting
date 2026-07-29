@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, replace
+import hashlib
 import inspect
 from pathlib import Path
 from types import SimpleNamespace
@@ -65,6 +66,271 @@ def _canonical_features(
     )
     features["ignored_diagnostic"] = np.arange(periods)
     return features
+
+
+def _phase_b_provenance(
+    rows: int,
+    *,
+    input_sha256: str = "a" * 64,
+    holiday_sha256: str = "b" * 64,
+) -> trend.PhaseBInputProvenance:
+    return trend.PhaseBInputProvenance(
+        input_filename="daily_forecasting_features.csv",
+        input_sha256=input_sha256,
+        holiday_reference_filename=(
+            "uzbekistan_public_holidays_2022_2025.csv"
+        ),
+        holiday_reference_sha256=holiday_sha256,
+        holiday_feature_rows_checked=rows,
+        holiday_feature_mismatch_count=0,
+    )
+
+
+def _independent_holiday_reference() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "date": ["2025-01-01", "2025-01-03"],
+            "holiday_key": ["new_year", "religious_example"],
+            "holiday_name": ["New Year", "Religious Example"],
+            "holiday_type": ["fixed_date", "religious_variable_date"],
+            "source_url": [
+                "https://example.test/new-year",
+                "https://example.test/religious",
+            ],
+        }
+    )
+
+
+def _independent_holiday_features() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "date": pd.date_range("2024-12-31", periods=5, freq="D"),
+            "is_public_holiday": [False, True, False, True, False],
+            "is_religious_holiday": [False, False, False, True, False],
+            "is_day_before_public_holiday": [
+                True,
+                False,
+                True,
+                False,
+                False,
+            ],
+            "is_day_after_public_holiday": [
+                False,
+                False,
+                True,
+                False,
+                True,
+            ],
+            "total_consumption_raw_unit": [
+                987_654_321.123,
+                2.0,
+                3.0,
+                4.0,
+                5.0,
+            ],
+        }
+    )
+
+
+def test_holiday_feature_consistency_accepts_independently_aligned_pair() -> None:
+    validation = trend.validate_holiday_feature_consistency(
+        _independent_holiday_features(),
+        _independent_holiday_reference(),
+    )
+
+    assert validation == trend.HolidayFeatureValidation(
+        rows_checked=5,
+        mismatch_count=0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("column", "row_index", "affected_date", "expected", "observed"),
+    [
+        ("is_public_holiday", 1, "2025-01-01", "true", "false"),
+        ("is_religious_holiday", 3, "2025-01-03", "true", "false"),
+        (
+            "is_day_before_public_holiday",
+            0,
+            "2024-12-31",
+            "true",
+            "false",
+        ),
+        (
+            "is_day_after_public_holiday",
+            2,
+            "2025-01-02",
+            "true",
+            "false",
+        ),
+    ],
+)
+def test_each_holiday_column_independently_reports_exact_mismatch(
+    column: str,
+    row_index: int,
+    affected_date: str,
+    expected: str,
+    observed: str,
+) -> None:
+    features = _independent_holiday_features()
+    features.loc[row_index, column] = not bool(features.loc[row_index, column])
+
+    with pytest.raises(ValueError) as exc_info:
+        trend.validate_holiday_feature_consistency(
+            features,
+            _independent_holiday_reference(),
+        )
+
+    message = str(exc_info.value)
+    assert "Holiday feature mismatch count: 1" in message
+    assert f"date={affected_date}" in message
+    assert f"column={column}" in message
+    assert f"expected={expected}" in message
+    assert f"observed={observed}" in message
+    assert "987654321.123" not in message
+    assert "total_consumption_raw_unit" not in message
+
+
+@pytest.mark.parametrize(
+    ("true_representation", "false_representation"),
+    [
+        (True, False),
+        (1, 0),
+        (1.0, 0.0),
+        ("true", "false"),
+        ("TRUE", "FALSE"),
+        (" 1 ", " 0 "),
+    ],
+)
+def test_holiday_validation_accepts_only_documented_boolean_representations(
+    true_representation: object,
+    false_representation: object,
+) -> None:
+    features = _independent_holiday_features()
+    for column in (
+        "is_public_holiday",
+        "is_religious_holiday",
+        "is_day_before_public_holiday",
+        "is_day_after_public_holiday",
+    ):
+        features[column] = features[column].map(
+            {
+                True: true_representation,
+                False: false_representation,
+            }
+        )
+
+    validation = trend.validate_holiday_feature_consistency(
+        features,
+        _independent_holiday_reference(),
+    )
+    assert validation.mismatch_count == 0
+    assert validation.rows_checked == len(features)
+
+
+def test_documented_holiday_strings_remain_valid_in_phase_b_input() -> None:
+    features = _canonical_features(80)
+    for column in (
+        "is_public_holiday",
+        "is_religious_holiday",
+        "is_day_before_public_holiday",
+        "is_day_after_public_holiday",
+    ):
+        features[column] = features[column].map({True: "TRUE", False: "0"})
+
+    validated = trend.validate_trend_residual_input(features)
+
+    for column in (
+        "is_public_holiday",
+        "is_religious_holiday",
+        "is_day_before_public_holiday",
+        "is_day_after_public_holiday",
+    ):
+        assert validated[column].isin([0.0, 1.0]).all()
+
+
+@pytest.mark.parametrize(
+    "invalid_value",
+    [2, -1, 0.5, "yes", "1.0", "", None, np.nan, "/private/raw/data.csv"],
+)
+def test_holiday_validation_rejects_invalid_values_without_echoing_them(
+    invalid_value: object,
+) -> None:
+    features = _independent_holiday_features()
+    features["is_public_holiday"] = features[
+        "is_public_holiday"
+    ].astype("object")
+    features.loc[0, "is_public_holiday"] = invalid_value
+
+    with pytest.raises(ValueError) as exc_info:
+        trend.validate_holiday_feature_consistency(
+            features,
+            _independent_holiday_reference(),
+        )
+
+    message = str(exc_info.value)
+    assert "Holiday feature mismatch count: 1" in message
+    assert "date=2024-12-31" in message
+    assert "column=is_public_holiday" in message
+    assert "expected=false" in message
+    assert "observed=invalid" in message
+    assert "/private/raw/data.csv" not in message
+    assert "987654321.123" not in message
+
+
+def test_phase_b_file_sha256_is_streamed_deterministic_and_byte_sensitive(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "synthetic_features.csv"
+    original_bytes = (b"date,is_public_holiday\n" + b"2025-01-01,1\n") * 70_000
+    source.write_bytes(original_bytes)
+
+    first = trend.fingerprint_phase_b_file(source)
+    second = trend.fingerprint_phase_b_file(source)
+
+    assert first == second
+    assert first.filename == source.name
+    assert first.sha256 == hashlib.sha256(original_bytes).hexdigest()
+    assert len(first.sha256) == 64
+    assert first.sha256 == first.sha256.lower()
+
+    changed_bytes = original_bytes[:-1] + bytes([original_bytes[-1] ^ 1])
+    source.write_bytes(changed_bytes)
+    changed = trend.fingerprint_phase_b_file(source)
+
+    assert changed.sha256 == hashlib.sha256(changed_bytes).hexdigest()
+    assert changed.sha256 != first.sha256
+    with pytest.raises(RuntimeError, match="changed after preflight"):
+        trend.verify_phase_b_file_unchanged(source, first)
+
+
+def test_phase_b_provenance_requires_basenames_zero_mismatches_and_all_rows() -> None:
+    validated = trend.validate_phase_b_input_provenance(
+        _phase_b_provenance(5),
+        expected_rows=5,
+    )
+    assert validated.input_filename == "daily_forecasting_features.csv"
+    assert validated.holiday_reference_filename == (
+        "uzbekistan_public_holidays_2022_2025.csv"
+    )
+
+    with pytest.raises(ValueError, match="basename"):
+        trend.validate_phase_b_input_provenance(
+            replace(validated, input_filename="/private/features.csv")
+        )
+    with pytest.raises(ValueError, match="lowercase hexadecimal"):
+        trend.validate_phase_b_input_provenance(
+            replace(validated, input_sha256="A" * 64)
+        )
+    with pytest.raises(ValueError, match="must be zero"):
+        trend.validate_phase_b_input_provenance(
+            replace(validated, holiday_feature_mismatch_count=1)
+        )
+    with pytest.raises(ValueError, match="input row count"):
+        trend.validate_phase_b_input_provenance(
+            validated,
+            expected_rows=6,
+        )
 
 
 def _compact_config(**changes: object) -> trend.TrendResidualBoostingConfig:
@@ -1109,12 +1375,18 @@ def test_reused_audit_target_mutation_cannot_change_development_tuning(
     original = trend.evaluate_trend_residual_boosting(
         original_features,
         config,
-        input_filename="synthetic.csv",
+        input_provenance=_phase_b_provenance(
+            len(original_features),
+            input_sha256="c" * 64,
+        ),
     )
     changed = trend.evaluate_trend_residual_boosting(
         changed_features,
         config,
-        input_filename="synthetic.csv",
+        input_provenance=_phase_b_provenance(
+            len(changed_features),
+            input_sha256="d" * 64,
+        ),
     )
 
     pd.testing.assert_frame_equal(
@@ -1257,10 +1529,11 @@ def test_full_fast_evaluation_schemas_importance_targets_and_writer(
 
     monkeypatch.setattr(trend, "fit_boosting_candidate", fake_fit)
     monkeypatch.setattr(trend, "permutation_importance", fake_importance)
+    features = _canonical_features(800)
     artifacts = trend.evaluate_trend_residual_boosting(
-        _canonical_features(800),
+        features,
         config,
-        input_filename="daily_forecasting_features.csv",
+        input_provenance=_phase_b_provenance(len(features)),
     )
 
     schemas = {
@@ -1395,6 +1668,17 @@ def test_full_fast_evaluation_schemas_importance_targets_and_writer(
     assert artifacts.run_manifest.loc[
         0, "boosting_predictor_count"
     ] == len(trend.BOOSTING_PREDICTOR_COLUMNS)
+    manifest = artifacts.run_manifest.iloc[0]
+    assert manifest["input_filename"] == "daily_forecasting_features.csv"
+    assert manifest["input_sha256"] == "a" * 64
+    assert manifest["holiday_reference_filename"] == (
+        "uzbekistan_public_holidays_2022_2025.csv"
+    )
+    assert manifest["holiday_reference_sha256"] == "b" * 64
+    assert manifest["holiday_feature_rows_checked"] == len(features)
+    assert manifest["holiday_feature_mismatch_count"] == 0
+    assert "/" not in manifest["input_filename"]
+    assert "/" not in manifest["holiday_reference_filename"]
 
     outputs = trend.write_trend_residual_boosting_outputs(
         artifacts, tmp_path

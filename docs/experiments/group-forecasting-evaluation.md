@@ -147,6 +147,15 @@ consumer behaviour.
 | reused_historical_audit | Direct system forecast | 214 | 3.810 | 5.416 | 3.569% | 3.712% | -0.416 | 0.9554 |
 | reused_historical_audit | Sum of selected group forecasts | 214 | 3.803 | 5.405 | 3.561% | 3.705% | -0.457 | 0.9555 |
 
+In development, the group-sum MAE is approximately **0.12% lower** than the
+direct-system MAE. In the reused historical audit, the group-sum MAE is
+approximately **0.20% lower** than the direct-system MAE.
+
+These relative differences provide no material aggregate accuracy improvement.
+The retrospective groups add diagnostic value only; this evidence does not
+justify replacing the direct system forecast. Because membership uses
+full-period behaviour, the segmentation is not operational point-in-time safe.
+
 ## Metric Definitions
 
 - **MAE:** mean absolute error.

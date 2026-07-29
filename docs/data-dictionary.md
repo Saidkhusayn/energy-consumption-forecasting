@@ -54,7 +54,7 @@ Every source table receives a `source_file` column. Headers are trimmed and norm
 | `trend_boosting_residual_diagnostics.csv` | Residual-correction and error diagnostics by evaluation scope | No |
 | `trend_boosting_context_metrics.csv` | Aggregate error metrics by documented calendar context | No |
 | `trend_boosting_permutation_importance.csv` | Development-only direct-target and residual-target feature reliance | No |
-| `trend_boosting_run_manifest.csv` | Target, feature, split, search, threshold, selection, and package provenance | No |
+| `trend_boosting_run_manifest.csv` | Input and holiday-reference SHA-256 fingerprints, holiday validation counts, target, feature, split, search, threshold, selection, and package provenance | No |
 | `modeling_evaluation_windows.csv` | Exact chronological training and evaluation date boundaries | No |
 | `modeling_predictions.csv` | Per-date actuals, predictions, and errors by window and model | No |
 | `modeling_fold_metrics.csv` | Metrics for every model and monthly/holdout window | No |
@@ -338,7 +338,12 @@ are the aggregate `daily_system_consumption.csv` and
 `daily_consumption_by_segment.csv` tables. Full-period membership defines the
 Low use, Medium use, and High use target series but is not included as a
 predictor. All outputs below are aggregate and contain no consumer identifiers.
-Official private-data results are pending.
+The official private-data experiment is complete. The tracked
+[experiment report](experiments/group-forecasting-evaluation.md) shows that
+these retrospective groups add diagnostic value, but the group-sum forecast did
+not materially improve aggregate accuracy. The evidence does not justify
+replacing the direct system forecast and makes no operational point-in-time
+segmentation or consumer-level claim.
 
 The explicit predictor columns, in stable order, are:
 `time_index`, `annual_sin_1`, `annual_cos_1`, `annual_sin_2`,
@@ -479,8 +484,16 @@ Phase B is a comparative retrospective research experiment for the
 whole-system target on D+1. It uses the complete
 `daily_forecasting_features.csv` timeline to construct five past-only trend
 features before applying baseline availability and completeness filters. All
-outputs below are aggregate and contain no consumer identifiers. Official
-private-data results are pending.
+outputs below are aggregate and contain no consumer identifiers. The official
+private-data experiment is complete. The tracked
+[experiment report](experiments/trend-residual-boosting-evaluation.md) records
+development Linear MAE of approximately 3.312 million raw units and
+residual-challenger MAE of approximately 3.469 million raw units. The
+challenger was approximately 4.7317% worse with only 3 of 12 monthly wins, so
+the conclusion is `residual_challenger_not_supported`. The current reused-audit
+numbers are scheduled for controlled regeneration because the ignored feature
+input contained a stale holiday flag; they must not be presented as final. The
+development conclusion remains unchanged, and no deployment artifact changed.
 
 The five appended trend fields are:
 
@@ -624,12 +637,33 @@ predictors can share measured importance.
 
 ### `trend_boosting_run_manifest.csv`
 
-The single-row manifest records experiment status, input basename, target,
-unit, one-day horizon, all model IDs, the ordered baseline and augmented
-predictor contracts, split and inner-window settings, fixed search and tie
-rules, acceptance and audit-safety thresholds, selected direct and residual
-configuration IDs, date boundaries, final conclusion, and NumPy, pandas, and
-scikit-learn versions.
+The single-row manifest records experiment status, source-content provenance,
+target, unit, one-day horizon, all model IDs, the ordered baseline and
+augmented predictor contracts, split and inner-window settings, fixed search
+and tie rules, acceptance and audit-safety thresholds, selected direct and
+residual configuration IDs, date boundaries, final conclusion, and NumPy,
+pandas, and scikit-learn versions.
+
+Source-content fields are:
+
+| Column | Exact meaning |
+|---|---|
+| `input_filename` | Basename of the complete daily forecasting-feature input; never an absolute path |
+| `input_sha256` | Lowercase 64-character SHA-256 of the input file bytes, calculated by streaming before evaluation |
+| `holiday_reference_filename` | Basename of the reviewed holiday-reference input; never an absolute path |
+| `holiday_reference_sha256` | Lowercase 64-character SHA-256 of the holiday-reference bytes, calculated by streaming before evaluation |
+| `holiday_feature_rows_checked` | Number of input dates checked across all four holiday columns before evaluation |
+| `holiday_feature_mismatch_count` | Zero for every successful run; any mismatch aborts before evaluation or output creation |
+
+The holiday check covers `is_public_holiday`, `is_religious_holiday`,
+`is_day_before_public_holiday`, and `is_day_after_public_holiday`. Expected
+values are reconstructed from the complete reviewed reference, including
+adjacency to a holiday immediately outside the input date range. Accepted
+stored forms are Boolean values, numeric `1`/`0`, and case-insensitive strings
+`true`/`false`/`1`/`0` with optional surrounding whitespace. No other value is
+silently coerced. The same verified basenames, digests, row count, and zero
+mismatch count appear in the generated Markdown report without rereading either
+file for report metadata.
 
 It also records the paired seven-day block-bootstrap diagnostic, whose sign
 orientation is fixed:

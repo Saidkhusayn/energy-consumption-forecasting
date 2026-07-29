@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import hashlib
 from numbers import Integral, Real
 from pathlib import Path
 from typing import Final, Iterable
@@ -21,8 +22,10 @@ from .classical_forecasting import validate_daily_system_series
 from .forecasting import (
     BASELINE_PREDICTOR_COLUMNS,
     DATE_COLUMN,
+    HOLIDAY_FEATURE_COLUMNS,
     TARGET_COLUMN,
 )
+from .holidays import prepare_public_holidays
 from .modeling import EvaluationWindow, ModelingConfig, build_evaluation_windows
 from .stronger_model_diagnostics import season_from_month
 from .stronger_modeling import (
@@ -37,7 +40,8 @@ FORECAST_MODE: Final = "rolling_one_day_ahead"
 EXPERIMENT_NAME: Final = "trend_residual_boosting_evaluation"
 EXPERIMENT_STATUS: Final = "comparative retrospective research experiment"
 UNIT_DESCRIPTION: Final = "raw meter units"
-DEFAULT_INPUT_FILENAME: Final = "daily_forecasting_features.csv"
+SHA256_HEX_LENGTH: Final = 64
+SHA256_READ_CHUNK_BYTES: Final = 1024 * 1024
 
 DEVELOPMENT_SCOPE: Final = "development"
 REUSED_AUDIT_SCOPE: Final = "reused_historical_audit"
@@ -239,6 +243,11 @@ RUN_MANIFEST_COLUMNS: Final = (
     "experiment_name",
     "experiment_status",
     "input_filename",
+    "input_sha256",
+    "holiday_reference_filename",
+    "holiday_reference_sha256",
+    "holiday_feature_rows_checked",
+    "holiday_feature_mismatch_count",
     "target",
     "unit_description",
     "prediction_horizon_days",
@@ -341,6 +350,34 @@ class TrendResidualBoostingConfig:
 
 
 @dataclass(frozen=True)
+class PhaseBFileFingerprint:
+    """A content fingerprint that never retains an absolute source path."""
+
+    filename: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class HolidayFeatureValidation:
+    """Privacy-safe summary of the Phase B holiday consistency check."""
+
+    rows_checked: int
+    mismatch_count: int
+
+
+@dataclass(frozen=True)
+class PhaseBInputProvenance:
+    """Verified source metadata carried unchanged into Phase B outputs."""
+
+    input_filename: str
+    input_sha256: str
+    holiday_reference_filename: str
+    holiday_reference_sha256: str
+    holiday_feature_rows_checked: int
+    holiday_feature_mismatch_count: int
+
+
+@dataclass(frozen=True)
 class TrendEvaluationWindow:
     """One common expanding train/test window with current terminology."""
 
@@ -382,6 +419,137 @@ class TrendResidualBoostingArtifacts:
     permutation_importance: pd.DataFrame
     run_manifest: pd.DataFrame
     config: TrendResidualBoostingConfig
+
+
+def _validated_basename(value: str, description: str) -> str:
+    text = str(value)
+    if (
+        not text
+        or Path(text).name != text
+        or text in {".", ".."}
+        or "/" in text
+        or "\\" in text
+    ):
+        raise ValueError(
+            f"{description} filename must be a basename without a path"
+        )
+    return text
+
+
+def _validated_sha256(value: str, description: str) -> str:
+    text = str(value)
+    if (
+        len(text) != SHA256_HEX_LENGTH
+        or text != text.lower()
+        or any(character not in "0123456789abcdef" for character in text)
+    ):
+        raise ValueError(
+            f"{description} SHA-256 must be 64 lowercase hexadecimal characters"
+        )
+    return text
+
+
+def fingerprint_phase_b_file(path: Path) -> PhaseBFileFingerprint:
+    """Stream one source file into a privacy-safe SHA-256 fingerprint."""
+
+    source = Path(path)
+    filename = _validated_basename(source.name, "Phase B source")
+    digest = hashlib.sha256()
+    try:
+        with source.open("rb") as handle:
+            while chunk := handle.read(SHA256_READ_CHUNK_BYTES):
+                digest.update(chunk)
+    except OSError:
+        raise RuntimeError(
+            f"Unable to fingerprint Phase B source file {filename!r}"
+        ) from None
+    return PhaseBFileFingerprint(filename=filename, sha256=digest.hexdigest())
+
+
+def verify_phase_b_file_unchanged(
+    path: Path,
+    expected: PhaseBFileFingerprint,
+) -> None:
+    """Reject a source that no longer matches its verified preflight bytes."""
+
+    expected_filename = _validated_basename(
+        expected.filename,
+        "Phase B source",
+    )
+    expected_sha256 = _validated_sha256(
+        expected.sha256,
+        "Phase B source",
+    )
+    observed = fingerprint_phase_b_file(path)
+    if (
+        observed.filename != expected_filename
+        or observed.sha256 != expected_sha256
+    ):
+        raise RuntimeError(
+            f"Phase B source file {expected_filename!r} changed after "
+            "preflight validation; refusing to write results"
+        )
+
+
+def validate_phase_b_input_provenance(
+    provenance: PhaseBInputProvenance,
+    *,
+    expected_rows: int | None = None,
+) -> PhaseBInputProvenance:
+    """Validate content provenance before it is attached to model evidence."""
+
+    _validated_basename(provenance.input_filename, "Input")
+    _validated_sha256(provenance.input_sha256, "Input")
+    _validated_basename(
+        provenance.holiday_reference_filename,
+        "Holiday reference",
+    )
+    _validated_sha256(
+        provenance.holiday_reference_sha256,
+        "Holiday reference",
+    )
+    rows_checked = provenance.holiday_feature_rows_checked
+    if (
+        isinstance(rows_checked, (bool, np.bool_))
+        or not isinstance(rows_checked, Integral)
+        or int(rows_checked) < 1
+    ):
+        raise ValueError(
+            "holiday_feature_rows_checked must be a positive integer"
+        )
+    mismatch_count = provenance.holiday_feature_mismatch_count
+    if (
+        isinstance(mismatch_count, (bool, np.bool_))
+        or not isinstance(mismatch_count, Integral)
+        or int(mismatch_count) != 0
+    ):
+        raise ValueError(
+            "holiday_feature_mismatch_count must be zero after validation"
+        )
+    if expected_rows is not None and int(rows_checked) != int(expected_rows):
+        raise ValueError(
+            "holiday_feature_rows_checked must equal the Phase B input row count"
+        )
+    return provenance
+
+
+def build_phase_b_input_provenance(
+    *,
+    input_fingerprint: PhaseBFileFingerprint,
+    holiday_reference_fingerprint: PhaseBFileFingerprint,
+    holiday_validation: HolidayFeatureValidation,
+) -> PhaseBInputProvenance:
+    """Combine verified file identities with a successful holiday check."""
+
+    provenance = PhaseBInputProvenance(
+        input_filename=input_fingerprint.filename,
+        input_sha256=input_fingerprint.sha256,
+        holiday_reference_filename=holiday_reference_fingerprint.filename,
+        holiday_reference_sha256=holiday_reference_fingerprint.sha256,
+        holiday_feature_rows_checked=holiday_validation.rows_checked,
+        holiday_feature_mismatch_count=holiday_validation.mismatch_count,
+    )
+    return validate_phase_b_input_provenance(provenance)
 
 
 def validate_trend_residual_boosting_config(
@@ -465,6 +633,129 @@ def validate_trend_residual_boosting_config(
         )
 
 
+def _documented_boolean_value(value: object) -> bool:
+    """Return one strict boolean from the documented CSV representations."""
+
+    if pd.isna(value):
+        raise ValueError("missing")
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, Real) and not isinstance(value, (bool, np.bool_)):
+        numeric = float(value)
+        if np.isfinite(numeric) and numeric in (0.0, 1.0):
+            return bool(int(numeric))
+        raise ValueError("invalid numeric")
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "false", "1", "0"}:
+            return normalized in {"true", "1"}
+    raise ValueError("invalid representation")
+
+
+def _holiday_observed_text(value: object) -> str:
+    try:
+        normalized = _documented_boolean_value(value)
+    except ValueError:
+        return "invalid"
+    return str(normalized).lower()
+
+
+def validate_holiday_feature_consistency(
+    features: pd.DataFrame,
+    holiday_reference: pd.DataFrame,
+) -> HolidayFeatureValidation:
+    """Require every stored holiday flag to match the reviewed reference."""
+
+    required = (DATE_COLUMN, *HOLIDAY_FEATURE_COLUMNS)
+    missing = [column for column in required if column not in features.columns]
+    if missing:
+        raise ValueError(
+            "Holiday feature validation is missing required columns: "
+            + ", ".join(missing)
+        )
+    if features.empty:
+        raise ValueError("Holiday feature validation requires at least one row")
+
+    try:
+        dates = pd.to_datetime(features[DATE_COLUMN], errors="raise")
+    except (TypeError, ValueError):
+        raise ValueError(
+            "Holiday feature validation requires parseable input dates"
+        ) from None
+    if dates.dt.tz is not None or not dates.eq(dates.dt.normalize()).all():
+        raise ValueError(
+            "Holiday feature validation requires timezone-naive calendar dates"
+        )
+
+    prepared = prepare_public_holidays(holiday_reference)
+    holiday_dates = pd.DatetimeIndex(prepared[DATE_COLUMN])
+    religious_dates = pd.DatetimeIndex(
+        prepared.loc[
+            prepared["holiday_type"].eq("religious_variable_date"),
+            DATE_COLUMN,
+        ]
+    )
+    expected = pd.DataFrame(
+        {
+            "is_public_holiday": dates.isin(holiday_dates),
+            "is_religious_holiday": dates.isin(religious_dates),
+            "is_day_before_public_holiday": dates.add(
+                pd.Timedelta(days=1)
+            ).isin(holiday_dates),
+            "is_day_after_public_holiday": dates.sub(
+                pd.Timedelta(days=1)
+            ).isin(holiday_dates),
+        },
+        index=features.index,
+    )
+
+    mismatches: list[tuple[str, str, bool, str]] = []
+    for column in HOLIDAY_FEATURE_COLUMNS:
+        for position, value in enumerate(features[column].tolist()):
+            expected_value = bool(expected[column].iloc[position])
+            try:
+                observed_value = _documented_boolean_value(value)
+            except ValueError:
+                mismatches.append(
+                    (
+                        dates.iloc[position].date().isoformat(),
+                        column,
+                        expected_value,
+                        _holiday_observed_text(value),
+                    )
+                )
+                continue
+            if observed_value != expected_value:
+                mismatches.append(
+                    (
+                        dates.iloc[position].date().isoformat(),
+                        column,
+                        expected_value,
+                        str(observed_value).lower(),
+                    )
+                )
+
+    if mismatches:
+        details = "; ".join(
+            (
+                f"date={affected_date}, column={column}, "
+                f"expected={str(expected_value).lower()}, observed={observed}"
+            )
+            for affected_date, column, expected_value, observed in mismatches[:10]
+        )
+        if len(mismatches) > 10:
+            details += f"; {len(mismatches) - 10} additional mismatch(es)"
+        raise ValueError(
+            f"Holiday feature mismatch count: {len(mismatches)}; {details}. "
+            "Accepted flag representations are true/false or 1/0."
+        )
+
+    return HolidayFeatureValidation(
+        rows_checked=len(features),
+        mismatch_count=0,
+    )
+
+
 def _coerce_availability(values: pd.Series) -> pd.Series:
     if values.isna().any():
         raise ValueError(
@@ -503,18 +794,24 @@ def _numeric_predictor(
     column_name: str,
     binary_flag: bool = False,
 ) -> pd.Series:
+    if binary_flag:
+        converted: list[float] = []
+        for value in values:
+            try:
+                converted.append(float(_documented_boolean_value(value)))
+            except ValueError:
+                raise ValueError(
+                    f"Boolean predictor {column_name!r} accepts only "
+                    "true/false or 1/0"
+                ) from None
+        return pd.Series(converted, index=values.index, dtype="float64")
+
     contains_boolean = values.map(
         lambda value: isinstance(value, (bool, np.bool_))
     ).any()
     if contains_boolean and not binary_flag:
         raise ValueError(
             f"Predictor {column_name!r} must be numeric, not boolean"
-        )
-    if binary_flag:
-        values = values.map(
-            lambda value: int(value)
-            if isinstance(value, (bool, np.bool_))
-            else value
         )
     try:
         numeric = pd.to_numeric(values, errors="raise")
@@ -525,11 +822,6 @@ def _numeric_predictor(
     array = numeric.to_numpy(dtype="float64")
     if np.isinf(array).any():
         raise ValueError(f"Predictor {column_name!r} must not contain infinity")
-    finite = array[np.isfinite(array)]
-    if binary_flag and not np.isin(finite, [0.0, 1.0]).all():
-        raise ValueError(
-            f"Boolean predictor {column_name!r} accepts only true/false or 1/0"
-        )
     return pd.Series(array, index=values.index, dtype="float64")
 
 
@@ -1937,30 +2229,18 @@ def _paired_block_bootstrap(
     return float(differences.mean()), float(lower), float(upper)
 
 
-def _input_basename(filename: str) -> str:
-    value = str(filename)
-    if (
-        not value
-        or Path(value).name != value
-        or value in {".", ".."}
-        or "/" in value
-        or "\\" in value
-    ):
-        raise ValueError("Input filename must be a basename without a path")
-    return value
-
-
 def _run_manifest(
     *,
     modeling_table: pd.DataFrame,
     windows: tuple[TrendEvaluationWindow, ...],
     config: TrendResidualBoostingConfig,
-    input_filename: str,
+    input_provenance: PhaseBInputProvenance,
     locked_direct: GradientBoostingConfig,
     locked_residual: GradientBoostingConfig,
     acceptance: pd.DataFrame,
     bootstrap: tuple[float, float, float],
 ) -> pd.DataFrame:
+    validated_provenance = validate_phase_b_input_provenance(input_provenance)
     audit = next(
         window
         for window in windows
@@ -1972,7 +2252,20 @@ def _run_manifest(
             {
                 "experiment_name": EXPERIMENT_NAME,
                 "experiment_status": EXPERIMENT_STATUS,
-                "input_filename": _input_basename(input_filename),
+                "input_filename": validated_provenance.input_filename,
+                "input_sha256": validated_provenance.input_sha256,
+                "holiday_reference_filename": (
+                    validated_provenance.holiday_reference_filename
+                ),
+                "holiday_reference_sha256": (
+                    validated_provenance.holiday_reference_sha256
+                ),
+                "holiday_feature_rows_checked": (
+                    validated_provenance.holiday_feature_rows_checked
+                ),
+                "holiday_feature_mismatch_count": (
+                    validated_provenance.holiday_feature_mismatch_count
+                ),
                 "target": TARGET_COLUMN,
                 "unit_description": UNIT_DESCRIPTION,
                 "prediction_horizon_days": 1,
@@ -2078,15 +2371,18 @@ def evaluate_trend_residual_boosting(
     features: pd.DataFrame,
     config: TrendResidualBoostingConfig = TrendResidualBoostingConfig(),
     *,
-    input_filename: str = DEFAULT_INPUT_FILENAME,
+    input_provenance: PhaseBInputProvenance,
     search_space: tuple[
         GradientBoostingConfig, ...
     ] = GRADIENT_BOOSTING_SEARCH_SPACE,
 ) -> TrendResidualBoostingArtifacts:
     """Run the complete nested retrospective Phase B evaluation in memory."""
 
+    validate_phase_b_input_provenance(
+        input_provenance,
+        expected_rows=len(features),
+    )
     validate_trend_residual_boosting_config(config)
-    input_filename = _input_basename(input_filename)
     if search_space != GRADIENT_BOOSTING_SEARCH_SPACE:
         raise ValueError("The locked Gradient Boosting search space changed")
     modeling_table = build_trend_residual_modeling_table(features)
@@ -2344,7 +2640,7 @@ def evaluate_trend_residual_boosting(
             modeling_table=modeling_table,
             windows=windows,
             config=config,
-            input_filename=input_filename,
+            input_provenance=input_provenance,
             locked_direct=locked_direct,
             locked_residual=locked_residual,
             acceptance=acceptance,
@@ -2426,6 +2722,7 @@ __all__ = [
     "FOLD_METRIC_COLUMNS",
     "FOLD_METRICS_FILENAME",
     "FittedBoostingCandidate",
+    "HolidayFeatureValidation",
     "INNER_METRIC_COLUMNS",
     "INNER_METRICS_FILENAME",
     "INNER_WINDOW_COLUMNS",
@@ -2444,6 +2741,8 @@ __all__ = [
     "OUTER_CHOICES_FILENAME",
     "PERMUTATION_IMPORTANCE_COLUMNS",
     "PERMUTATION_IMPORTANCE_FILENAME",
+    "PhaseBFileFingerprint",
+    "PhaseBInputProvenance",
     "PREDICTION_COLUMNS",
     "PREDICTIONS_FILENAME",
     "RESIDUAL_ARCHITECTURE",
@@ -2472,12 +2771,17 @@ __all__ = [
     "build_trend_residual_modeling_table",
     "calculate_trend_boosting_metrics",
     "classify_trend_direction",
+    "build_phase_b_input_provenance",
     "evaluate_trend_residual_boosting",
+    "fingerprint_phase_b_file",
     "fit_boosting_candidate",
     "select_gradient_boosting_config",
     "tune_boosting_architecture",
+    "validate_holiday_feature_consistency",
+    "validate_phase_b_input_provenance",
     "validate_trend_residual_boosting_config",
     "validate_trend_residual_input",
     "validate_trend_residual_modeling_table",
+    "verify_phase_b_file_unchanged",
     "write_trend_residual_boosting_outputs",
 ]

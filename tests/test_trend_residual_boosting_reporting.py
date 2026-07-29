@@ -237,6 +237,14 @@ def _artifacts() -> SimpleNamespace:
         run_manifest=pd.DataFrame(
             {
                 "experiment_name": ["trend_residual_boosting_evaluation"],
+                "input_filename": ["daily_forecasting_features.csv"],
+                "input_sha256": ["a" * 64],
+                "holiday_reference_filename": [
+                    "uzbekistan_public_holidays_2022_2025.csv"
+                ],
+                "holiday_reference_sha256": ["b" * 64],
+                "holiday_feature_rows_checked": [1_096],
+                "holiday_feature_mismatch_count": [0],
                 "target": ["total_consumption_raw_unit"],
                 "forecast_horizon_days": [1],
                 "reused_audit_fraction": [0.20],
@@ -478,7 +486,6 @@ def test_markdown_is_artifact_driven_and_records_provenance() -> None:
         _artifacts(),
         git_commit=SYNTHETIC_GIT_COMMIT,
         source_working_tree_state="clean",
-        input_filename="daily_forecasting_features.csv",
         evaluation_date=date(2026, 7, 28),
     )
 
@@ -486,13 +493,27 @@ def test_markdown_is_artifact_driven_and_records_provenance() -> None:
     assert f"Source commit: `{SYNTHETIC_GIT_COMMIT}`" in markdown
     assert "Source working tree: `clean`" in markdown
     assert "Input file: `daily_forecasting_features.csv`" in markdown
+    assert f"Input SHA-256: `{'a' * 64}`" in markdown
+    assert (
+        "Holiday reference: "
+        "`uzbekistan_public_holidays_2022_2025.csv`" in markdown
+    )
+    assert f"Holiday reference SHA-256: `{'b' * 64}`" in markdown
+    assert "Holiday feature rows checked: `1096`" in markdown
+    assert "Holiday feature mismatches: `0`" in markdown
+    assert "every stored holiday flag was reconstructed" in markdown
+    assert "same verified values" in markdown
+    assert "/private/" not in markdown
     assert "3.200" in markdown
     assert "3.000" in markdown
     assert "residual_challenger_supported" in markdown
     assert "does not approve deployment" in markdown
     assert "not a fresh unseen test" in markdown
     assert "No verified 2025 actual target data exists" in markdown
-    assert "No forecasting improvement should be claimed" in markdown
+    assert (
+        "Any forecasting-improvement claim must be supported by the recorded"
+        in markdown
+    )
     assert "This phase produces no model binary" in markdown
     assert all(
         filename in markdown
@@ -511,7 +532,6 @@ def test_markdown_documents_bootstrap_sign_orientation() -> None:
         _artifacts(),
         git_commit=SYNTHETIC_GIT_COMMIT,
         source_working_tree_state="clean",
-        input_filename="daily_forecasting_features.csv",
         evaluation_date=date(2026, 7, 28),
     )
     flowed = _flowed(markdown)
@@ -537,7 +557,6 @@ def test_markdown_documents_importance_spread_and_determinism_scope() -> None:
         _artifacts(),
         git_commit=SYNTHETIC_GIT_COMMIT,
         source_working_tree_state="clean",
-        input_filename="daily_forecasting_features.csv",
         evaluation_date=date(2026, 7, 28),
     )
     flowed = _flowed(markdown)
@@ -588,20 +607,41 @@ def test_report_writer_uses_basename_metadata(tmp_path: Path) -> None:
         report_path,
         git_commit=SYNTHETIC_GIT_COMMIT,
         source_working_tree_state="clean",
-        input_filename="daily_forecasting_features.csv",
         evaluation_date="2026-07-28",
     )
 
     assert written == report_path
     assert report_path.stat().st_size > 1_000
+    invalid = _artifacts()
+    invalid.run_manifest.loc[
+        0, "input_filename"
+    ] = "/private/data/daily_forecasting_features.csv"
     with pytest.raises(ValueError, match="filename, not a path"):
         build_trend_residual_boosting_experiment_markdown(
-            _artifacts(),
+            invalid,
             git_commit=SYNTHETIC_GIT_COMMIT,
             source_working_tree_state="clean",
-            input_filename="/private/data/daily_forecasting_features.csv",
             evaluation_date="2026-07-28",
         )
+
+
+def test_report_rejects_nonzero_holiday_mismatches_before_directory_creation(
+    tmp_path: Path,
+) -> None:
+    artifacts = _artifacts()
+    artifacts.run_manifest.loc[0, "holiday_feature_mismatch_count"] = 1
+    report_path = tmp_path / "not-created" / "trend-report.md"
+
+    with pytest.raises(ValueError, match="must be zero"):
+        write_trend_residual_boosting_experiment_report(
+            artifacts,
+            report_path,
+            git_commit=SYNTHETIC_GIT_COMMIT,
+            source_working_tree_state="clean",
+            evaluation_date="2026-07-28",
+        )
+
+    assert not report_path.parent.exists()
 
 
 def test_dirty_provenance_prevents_report_directory_creation(
@@ -615,7 +655,6 @@ def test_dirty_provenance_prevents_report_directory_creation(
             report_path,
             git_commit=SYNTHETIC_GIT_COMMIT,
             source_working_tree_state="dirty",
-            input_filename="daily_forecasting_features.csv",
             evaluation_date="2026-07-28",
         )
 
@@ -633,7 +672,6 @@ def test_malformed_commit_prevents_report_directory_creation(
             report_path,
             git_commit="short",
             source_working_tree_state="clean",
-            input_filename="daily_forecasting_features.csv",
             evaluation_date="2026-07-28",
         )
 
@@ -649,6 +687,5 @@ def test_acceptance_is_research_only_and_rejects_unknown_conclusion() -> None:
             artifacts,
             git_commit=SYNTHETIC_GIT_COMMIT,
             source_working_tree_state="clean",
-            input_filename="daily_forecasting_features.csv",
             evaluation_date="2026-07-28",
         )

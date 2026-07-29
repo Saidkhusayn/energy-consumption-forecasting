@@ -120,6 +120,15 @@ _ACCEPTANCE_CONCLUSIONS: Final = {
     "residual_challenger_not_supported",
 }
 _FULL_GIT_SHA: Final = re.compile(r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})")
+_SHA256: Final = re.compile(r"[0-9a-f]{64}")
+_MANIFEST_SOURCE_COLUMNS: Final = (
+    "input_filename",
+    "input_sha256",
+    "holiday_reference_filename",
+    "holiday_reference_sha256",
+    "holiday_feature_rows_checked",
+    "holiday_feature_mismatch_count",
+)
 
 
 def _require_columns(
@@ -618,8 +627,7 @@ def _acceptance_table(acceptance: pd.DataFrame) -> str:
 
 
 def _manifest_table(run_manifest: pd.DataFrame) -> str:
-    if len(run_manifest) != 1:
-        raise ValueError("Trend-boosting run manifest must contain exactly one row")
+    _manifest_source_metadata(run_manifest)
     return _markdown_table(
         ("Manifest field", "Value"),
         (
@@ -641,13 +649,73 @@ def _evaluation_date_text(value: date | str) -> str:
     return parsed.date().isoformat()
 
 
-def _input_filename(value: str) -> str:
+def _source_filename(value: str, description: str) -> str:
     text = str(value).strip()
     if not text:
-        raise ValueError("Input filename must not be empty")
-    if Path(text).name != text:
-        raise ValueError("Input must be recorded as a filename, not a path")
+        raise ValueError(f"{description} filename must not be empty")
+    if (
+        Path(text).name != text
+        or text in {".", ".."}
+        or "/" in text
+        or "\\" in text
+    ):
+        raise ValueError(
+            f"{description} must be recorded as a filename, not a path"
+        )
     return text
+
+
+def _manifest_source_metadata(run_manifest: pd.DataFrame) -> dict[str, object]:
+    if len(run_manifest) != 1:
+        raise ValueError("Trend-boosting run manifest must contain exactly one row")
+    _require_columns(
+        run_manifest,
+        _MANIFEST_SOURCE_COLUMNS,
+        "Trend-boosting run manifest",
+    )
+    row = run_manifest.iloc[0]
+    input_filename = _source_filename(row["input_filename"], "Input")
+    holiday_filename = _source_filename(
+        row["holiday_reference_filename"],
+        "Holiday reference",
+    )
+    input_sha256 = str(row["input_sha256"])
+    holiday_sha256 = str(row["holiday_reference_sha256"])
+    if not _SHA256.fullmatch(input_sha256):
+        raise ValueError(
+            "Input SHA-256 must be 64 lowercase hexadecimal characters"
+        )
+    if not _SHA256.fullmatch(holiday_sha256):
+        raise ValueError(
+            "Holiday reference SHA-256 must be 64 lowercase hexadecimal "
+            "characters"
+        )
+    rows_checked = row["holiday_feature_rows_checked"]
+    if (
+        isinstance(rows_checked, (bool, np.bool_))
+        or not isinstance(rows_checked, (int, np.integer))
+        or int(rows_checked) < 1
+    ):
+        raise ValueError(
+            "Holiday feature rows checked must be a positive integer"
+        )
+    mismatch_count = row["holiday_feature_mismatch_count"]
+    if (
+        isinstance(mismatch_count, (bool, np.bool_))
+        or not isinstance(mismatch_count, (int, np.integer))
+        or int(mismatch_count) != 0
+    ):
+        raise ValueError(
+            "Holiday feature mismatch count must be zero in a successful report"
+        )
+    return {
+        "input_filename": input_filename,
+        "input_sha256": input_sha256,
+        "holiday_reference_filename": holiday_filename,
+        "holiday_reference_sha256": holiday_sha256,
+        "holiday_feature_rows_checked": int(rows_checked),
+        "holiday_feature_mismatch_count": int(mismatch_count),
+    }
 
 
 def build_trend_residual_boosting_experiment_markdown(
@@ -655,7 +723,6 @@ def build_trend_residual_boosting_experiment_markdown(
     *,
     git_commit: str,
     source_working_tree_state: str,
-    input_filename: str,
     evaluation_date: date | str,
 ) -> str:
     """Build the experiment report entirely from in-memory artifacts."""
@@ -666,8 +733,8 @@ def build_trend_residual_boosting_experiment_markdown(
         )
     if not _FULL_GIT_SHA.fullmatch(git_commit):
         raise RuntimeError("Experiment reports require a valid full Git commit.")
-    filename = _input_filename(input_filename)
     evaluated_on = _evaluation_date_text(evaluation_date)
+    source_metadata = _manifest_source_metadata(artifacts.run_manifest)
 
     # Validate every source used by the three figures even when the caller asks
     # only for Markdown. This keeps the numerical and visual report coherent.
@@ -715,13 +782,22 @@ def build_trend_residual_boosting_experiment_markdown(
 - Evaluation date: `{evaluated_on}`
 - Source commit: `{git_commit.lower()}`
 - Source working tree: `{source_working_tree_state}`
-- Input file: `{filename}`
+- Input file: `{source_metadata["input_filename"]}`
+- Input SHA-256: `{source_metadata["input_sha256"]}`
+- Holiday reference: `{source_metadata["holiday_reference_filename"]}`
+- Holiday reference SHA-256: `{source_metadata["holiday_reference_sha256"]}`
+- Holiday feature rows checked: `{source_metadata["holiday_feature_rows_checked"]}`
+- Holiday feature mismatches: `{source_metadata["holiday_feature_mismatch_count"]}`
 - Target: `total_consumption_raw_unit` one calendar day ahead
 - Unit: raw units; the physical meter unit remains unconfirmed
 - Status: retrospective research evaluation
 
 The results were produced from the committed revision shown above with a
 Git-verified clean working tree.
+Before model evaluation, every stored holiday flag was reconstructed from the
+reviewed reference and compared across all input dates. The zero mismatch count
+and the two streaming SHA-256 fingerprints above are the same verified values
+carried in the in-memory run manifest.
 
 ## Target and Candidate Models
 
@@ -866,8 +942,9 @@ repository reporting convention. This phase produces no model binary.
 - No verified 2025 actual target data exists.
 - The search space is fixed and deliberately limited rather than exhaustive.
 - No deployment artifact or operational prediction command is changed.
-- No forecasting improvement should be claimed before the official
-  provenance-verified run records the measured evidence.
+- Any forecasting-improvement claim must be supported by the recorded
+  development acceptance evidence; it remains retrospective research and is
+  not deployment approval.
 - Permutation importance is associative and does not establish causality.
 """
 
@@ -878,7 +955,6 @@ def write_trend_residual_boosting_experiment_report(
     *,
     git_commit: str,
     source_working_tree_state: str,
-    input_filename: str,
     evaluation_date: date | str,
 ) -> Path:
     """Write Markdown only after provenance and artifact validation succeeds."""
@@ -887,7 +963,6 @@ def write_trend_residual_boosting_experiment_report(
         artifacts,
         git_commit=git_commit,
         source_working_tree_state=source_working_tree_state,
-        input_filename=input_filename,
         evaluation_date=evaluation_date,
     )
     destination = Path(report_path)

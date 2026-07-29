@@ -232,12 +232,13 @@ separate from the cumulative next-seven-day weekly target. Development origins
 must keep their D + 60 targets before the reused-audit boundary, and all models
 use identical chronological month-end origins.
 
-The implementation is tested with synthetic data. No official private-data
-classical results have been generated or recorded. The future official run
-requires a committed implementation and clean working tree. Its detailed
-classical CSVs remain local and ignored; privacy-safe figures and the populated
-experiment report can be reviewed separately under the repository's reporting
-conventions. See
+The official private-data classical experiment is complete. Its tracked
+[experiment report](docs/experiments/classical-multi-horizon-evaluation.md)
+shows that no single model dominates every horizon. One-day performance is
+strongest; 14–60-day fixed-origin forecasts are weak and often have negative
+R². The error values remain labelled in raw meter units, and the reused
+historical audit is not a fresh unseen test. No verified 2025 actuals are
+available. Detailed classical CSVs remain local and ignored. See
 [docs/classical-multi-horizon-forecasting.md](docs/classical-multi-horizon-forecasting.md)
 for the fixed model, origin, metric, output, and limitation contracts.
 
@@ -263,11 +264,15 @@ forecast and the sum of the three selected group forecasts. Full-period segment
 membership defines the retrospective target series but is never a predictor.
 It is not an operational point-in-time-safe assignment method.
 
-The implementation is tested only with synthetic data at this stage. No
-official private-data results, dates, counts, or metrics have been generated or
-recorded. Detailed CSVs remain local and ignored. See
-[docs/group-forecasting.md](docs/group-forecasting.md) and the pending
-[experiment report](docs/experiments/group-forecasting-evaluation.md).
+The official private-data experiment is complete. Its tracked
+[experiment report](docs/experiments/group-forecasting-evaluation.md) shows
+that the retrospective full-period quartile groups add diagnostic value, but
+the group-sum forecast did not materially improve aggregate accuracy. The
+evidence does not justify replacing the direct system forecast and makes no
+operational point-in-time segmentation or consumer-level claim. Values remain
+labelled in raw meter units, the reused historical audit is not a fresh unseen
+test, and no verified 2025 actuals are available. Detailed CSVs remain local
+and ignored. See [docs/group-forecasting.md](docs/group-forecasting.md).
 
 ## Trend and Residual Boosting Research
 
@@ -292,14 +297,18 @@ raw units, and deterministic results. The reused audit adds a finite-prediction
 and 10% MAE safety veto. This is comparative retrospective research only; it
 does not change the saved operational model.
 
-The implementation is tested with synthetic data. No official private-data
-results or improvement claim have been generated or recorded. The future
-official command requires committed source and a Git-verified clean working
-tree. Its thirteen detailed CSVs remain local and ignored, while three
-privacy-safe figures and the populated report can be reviewed separately. See
-[docs/trend-residual-boosting.md](docs/trend-residual-boosting.md) and the
-pending
-[experiment report](docs/experiments/trend-residual-boosting-evaluation.md).
+The official private-data Phase B experiment is complete. Its tracked
+[experiment report](docs/experiments/trend-residual-boosting-evaluation.md)
+records development Linear MAE of approximately 3.312 million raw units and
+residual-challenger MAE of approximately 3.469 million raw units. The
+challenger was approximately 4.7317% worse with only 3 of 12 monthly wins, so
+the conclusion is `residual_challenger_not_supported`. Because the ignored
+feature input contained a stale holiday flag, the current reused-audit numbers
+are scheduled for controlled regeneration and must not be presented as final.
+The development conclusion remains unchanged, and no deployment artifact
+changed. This remains retrospective research; the reused audit is not a fresh
+unseen test, and no verified 2025 actuals are available. See
+[docs/trend-residual-boosting.md](docs/trend-residual-boosting.md).
 
 ## Trained Modeling and Operational Forecasting
 

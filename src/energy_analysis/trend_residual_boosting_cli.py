@@ -9,21 +9,28 @@ from typing import Sequence
 
 import pandas as pd
 
+from .holidays import load_public_holidays
 from .paths import (
     PROCESSED_DATA_DIR,
     PROJECT_ROOT,
+    PUBLIC_HOLIDAYS_FILE,
     TREND_RESIDUAL_BOOSTING_REPORT_DIR,
 )
 from .provenance import get_git_provenance
 from .trend_residual_boosting import (
     TrendResidualBoostingArtifacts,
     TrendResidualBoostingConfig,
+    build_phase_b_input_provenance,
     evaluate_trend_residual_boosting,
+    fingerprint_phase_b_file,
+    validate_holiday_feature_consistency,
+    verify_phase_b_file_unchanged,
     write_trend_residual_boosting_outputs,
 )
 
 
 DEFAULT_INPUT_FILE = PROCESSED_DATA_DIR / "daily_forecasting_features.csv"
+DEFAULT_HOLIDAY_REFERENCE = PUBLIC_HOLIDAYS_FILE
 DEFAULT_OUTPUT_DIR = TREND_RESIDUAL_BOOSTING_REPORT_DIR
 DEFAULT_EXPERIMENT_REPORT = (
     PROJECT_ROOT
@@ -52,7 +59,6 @@ def write_trend_residual_boosting_experiment_report(
     *,
     git_commit: str,
     source_working_tree_state: str,
-    input_filename: str,
     evaluation_date: date | str,
 ) -> Path:
     """Load the report module only after provenance has succeeded."""
@@ -66,7 +72,6 @@ def write_trend_residual_boosting_experiment_report(
         report_path,
         git_commit=git_commit,
         source_working_tree_state=source_working_tree_state,
-        input_filename=input_filename,
         evaluation_date=evaluation_date,
     )
 
@@ -84,7 +89,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--input",
         type=Path,
         default=DEFAULT_INPUT_FILE,
-        help="Complete daily forecasting-feature CSV.",
+        help=(
+            "Complete daily forecasting-feature CSV. Pair custom input with "
+            "--holiday-reference."
+        ),
+    )
+    parser.add_argument(
+        "--holiday-reference",
+        type=Path,
+        default=DEFAULT_HOLIDAY_REFERENCE,
+        help=(
+            "Reviewed Uzbekistan holiday-reference CSV used to validate all "
+            "four stored holiday flags."
+        ),
     )
     parser.add_argument(
         "--output-dir",
@@ -135,7 +152,26 @@ def main(argv: Sequence[str] | None = None) -> None:
     """Run one provenance-verified trend/residual boosting experiment."""
 
     args = build_parser().parse_args(argv)
+    input_fingerprint = fingerprint_phase_b_file(args.input)
+    holiday_reference_fingerprint = fingerprint_phase_b_file(
+        args.holiday_reference
+    )
     features = pd.read_csv(args.input)
+    holiday_reference = load_public_holidays(args.holiday_reference)
+    holiday_validation = validate_holiday_feature_consistency(
+        features,
+        holiday_reference,
+    )
+    input_provenance = build_phase_b_input_provenance(
+        input_fingerprint=input_fingerprint,
+        holiday_reference_fingerprint=holiday_reference_fingerprint,
+        holiday_validation=holiday_validation,
+    )
+    verify_phase_b_file_unchanged(args.input, input_fingerprint)
+    verify_phase_b_file_unchanged(
+        args.holiday_reference,
+        holiday_reference_fingerprint,
+    )
     config = TrendResidualBoostingConfig(
         reused_audit_fraction=args.reused_audit_fraction,
         seasonal_backtests=args.seasonal_backtests,
@@ -146,12 +182,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     artifacts = evaluate_trend_residual_boosting(
         features,
         config=config,
-        input_filename=args.input.name,
+        input_provenance=input_provenance,
     )
 
     # Keep all results in memory until Git proves that the implementation is a
     # clean committed revision. No output directory or report exists before it.
     provenance = get_git_provenance()
+    verify_phase_b_file_unchanged(args.input, input_fingerprint)
+    verify_phase_b_file_unchanged(
+        args.holiday_reference,
+        holiday_reference_fingerprint,
+    )
 
     csv_paths = write_trend_residual_boosting_outputs(
         artifacts,
@@ -166,7 +207,6 @@ def main(argv: Sequence[str] | None = None) -> None:
         args.experiment_report,
         git_commit=provenance.commit,
         source_working_tree_state=provenance.working_tree_state,
-        input_filename=args.input.name,
         evaluation_date=date.today(),
     )
 
@@ -188,6 +228,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 __all__ = [
     "DEFAULT_EXPERIMENT_REPORT",
+    "DEFAULT_HOLIDAY_REFERENCE",
     "DEFAULT_INPUT_FILE",
     "DEFAULT_OUTPUT_DIR",
     "build_parser",

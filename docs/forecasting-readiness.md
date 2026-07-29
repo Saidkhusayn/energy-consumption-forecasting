@@ -166,10 +166,12 @@ research specifications with no search or tuning. They are compared with
 constant previous-day persistence and repeated weekly seasonal persistence.
 Metrics include MAE, RMSE, zero-safe MAPE, WAPE, mean error, and R-squared.
 
-The implementation is tested with synthetic data, but no official private-data
-results have been generated or recorded. The reused historical audit is not a
-fresh unseen test, and the workflow creates no verified 2025 accuracy claim.
-See
+The official private-data experiment is complete. The tracked
+[experiment report](experiments/classical-multi-horizon-evaluation.md) shows
+that no single model dominates every horizon. One-day performance is strongest;
+14–60-day fixed-origin forecasts are weak and often have negative R². Results
+remain in raw meter units, the reused historical audit is not a fresh unseen
+test, and the workflow creates no verified 2025 accuracy claim. See
 [classical-multi-horizon-forecasting.md](classical-multi-horizon-forecasting.md).
 
 ## Retrospective Fixed-Segment Workflow
@@ -192,9 +194,13 @@ historical audit.
 The selected direct-system forecast is compared with the date-aligned sum of
 the three selected group forecasts. Full-period segment membership defines
 retrospective target series only; it is excluded from model inputs and does not
-provide a point-in-time-safe operational group assignment. Official
-private-data results remain pending. See
-[group-forecasting.md](group-forecasting.md).
+provide a point-in-time-safe operational group assignment. The official
+private-data experiment is complete. The tracked
+[experiment report](experiments/group-forecasting-evaluation.md) shows that
+these retrospective groups add diagnostic value, but the group-sum forecast did
+not materially improve aggregate accuracy. The evidence does not justify
+replacing the direct system forecast or support an operational consumer-level
+claim. See [group-forecasting.md](group-forecasting.md).
 
 ## Trend and Residual Boosting Research Workflow
 
@@ -226,9 +232,16 @@ MAE-regression safety veto. Negative predictions are counted, not clipped.
 The workflow can report only `residual_challenger_supported` or
 `residual_challenger_not_supported`; neither is a deployment approval.
 
-No official private-data results have been generated or recorded. See
-[trend-residual-boosting.md](trend-residual-boosting.md) and the pending
-[experiment report](experiments/trend-residual-boosting-evaluation.md).
+The official private-data experiment is complete. The tracked
+[experiment report](experiments/trend-residual-boosting-evaluation.md) records
+development Linear MAE of approximately 3.312 million raw units and
+residual-challenger MAE of approximately 3.469 million raw units. The
+challenger was approximately 4.7317% worse with only 3 of 12 monthly wins, so
+the conclusion is `residual_challenger_not_supported`. The current reused-audit
+numbers are scheduled for controlled regeneration because the ignored feature
+input contained a stale holiday flag; they must not be presented as final. The
+development conclusion remains unchanged, and no deployment artifact changed.
+See [trend-residual-boosting.md](trend-residual-boosting.md).
 
 ## Baseline Feature Groups
 
@@ -282,10 +295,12 @@ The project has no verified 2025 actual system consumption, so no 2025 forecast
 accuracy can be reported. The separate naive experiment establishes reference
 scores for its three fixed rules.
 
-The fixed-segment implementation is ready for synthetic verification, but its
-official private-data experiment and measured report remain pending. Any later
-results must be described as retrospective because full-period group membership
-uses information beyond earlier forecast dates.
+The fixed-segment experiment is complete. Its retrospective groups add
+diagnostic value, but the group-sum forecast did not materially improve
+aggregate accuracy. These results do not justify replacing the direct system
+forecast. Full-period group membership uses information beyond earlier
+forecast dates, so it does not support an operational point-in-time
+segmentation or consumer-level claim.
 
 The modeling workflow now includes twelve complete monthly expanding-window
 development backtests, standardized Linear Regression and Ridge Regression

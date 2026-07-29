@@ -8,10 +8,17 @@ trend signals and a gradient-boosting correction to the established Linear
 Regression reference improve development error under the existing
 chronological evaluation protocol.
 
-The implementation and synthetic verification belong in this phase. Official
-private-data results have not yet been generated or recorded. The experiment
-does not replace, retrain, or deploy the repository's selected operational
-model.
+The official private-data experiment is complete. The tracked
+[experiment report](experiments/trend-residual-boosting-evaluation.md) records
+development Linear MAE of approximately 3.312 million raw units and
+residual-challenger MAE of approximately 3.469 million raw units. The
+challenger was approximately 4.7317% worse with only 3 of 12 monthly wins, so
+the conclusion is `residual_challenger_not_supported`. The current reused-audit
+numbers are scheduled for controlled regeneration because the ignored feature
+input contained a stale holiday flag; they must not be presented as final. The
+development conclusion remains unchanged, and no deployment artifact changed.
+The experiment does not replace, retrain, or deploy the repository's selected
+operational model.
 
 ## Command and Defaults
 
@@ -24,6 +31,8 @@ energy-evaluate-trend-boosting
 Defaults:
 
 - Input: `data/processed/daily_forecasting_features.csv`
+- Holiday reference:
+  `data/reference/uzbekistan_public_holidays_2022_2025.csv`
 - Output directory: `reports/generated/trend-residual-boosting/`
 - Experiment report:
   `docs/experiments/trend-residual-boosting-evaluation.md`
@@ -33,15 +42,49 @@ Defaults:
 - Complete inner validation months: `3`
 - Block-bootstrap iterations: `2000`
 
-The supported overrides are `--input`, `--output-dir`,
+The supported overrides are `--input`, `--holiday-reference`, `--output-dir`,
 `--experiment-report`, `--reused-audit-fraction`, `--seasonal-backtests`,
 `--minimum-training-days`, `--inner-validation-months`, and
-`--bootstrap-iterations`. Model settings, thresholds, and search-space values
-are deliberately not CLI tuning arguments.
+`--bootstrap-iterations`. Pair a custom input with the holiday reference used
+to construct it. Model settings, thresholds, and search-space values are
+deliberately not CLI tuning arguments.
 
 The official private-data run requires committed source and a Git-verified
-clean working tree. Evaluation remains in memory until provenance succeeds; no
-output directory, CSV, figure, or report is created before that check.
+clean working tree. Before nested tuning or fitting starts, the command
+stream-hashes both input files, reads them, and checks every input date against
+the complete holiday reference. It then verifies the hashes again before
+evaluation and once more after evaluation and Git provenance. No output
+directory, CSV, figure, or report is created until all validation and final
+content checks succeed.
+
+## Holiday Consistency and Content Provenance
+
+Phase B reconstructs these four columns with the same reference semantics as
+the forecasting-feature pipeline:
+
+- `is_public_holiday`
+- `is_religious_holiday`
+- `is_day_before_public_holiday`
+- `is_day_after_public_holiday`
+
+The full reviewed reference is used rather than clipping it to the input date
+range. Consequently, a holiday immediately after the final input date still
+sets the final date's day-before flag. Each stored value must be a Boolean,
+numeric `1` or `0`, or a case-insensitive string `true`, `false`, `1`, or `0`;
+surrounding whitespace is ignored. Missing values and alternatives such as
+`yes`, `no`, `1.0` as a string, or any other number are rejected rather than
+coerced.
+
+Any mismatch aborts before tuning, model fitting, report construction,
+output-directory creation, or file writes. The privacy-safe error reports only
+the mismatch count, date, holiday column, and expected and observed flag; it
+does not include the target, consumer data, or an absolute input path.
+
+Both SHA-256 digests are calculated by streaming file bytes before evaluation.
+The original verified lowercase digests and source basenames are carried into
+the in-memory run manifest and report. Re-hashing after evaluation is a
+change-detection gate only: it cannot replace the pre-evaluation provenance. A
+changed input or holiday reference aborts before any result writer runs.
 
 ## Target and Predictor Timing
 
@@ -208,11 +251,14 @@ It also creates three aggregate figures:
 - `trend_boosting_development_mae_comparison.png`
 - `trend_boosting_residual_comparison.png`
 
-The tracked pending report is
-`docs/experiments/trend-residual-boosting-evaluation.md`. Detailed generated
-CSVs remain ignored. When `--output-dir` points elsewhere, verify that
-destination's ignore policy before running and never stage private generated
-data.
+The completed
+[experiment report](experiments/trend-residual-boosting-evaluation.md) contains
+the development evidence and the current reused-audit evidence. Because the
+reused-audit input contained a stale holiday flag, those audit numbers are
+scheduled for controlled regeneration and must not be presented as final.
+Detailed generated CSVs remain ignored. When `--output-dir` points elsewhere,
+verify that destination's ignore policy before running and never stage private
+generated data.
 
 ## Limitations
 
@@ -227,5 +273,7 @@ data.
   correlated.
 - The reused historical audit is not a fresh unseen test.
 - No verified 2025 actual target data exists.
-- Official private-data results and any improvement claim remain pending.
+- The current reused-audit numbers require controlled regeneration after the
+  stale holiday input was discovered; the development conclusion remains
+  `residual_challenger_not_supported`.
 - Phase B does not change the deployed model or create an operational forecast.
