@@ -234,9 +234,14 @@ use identical chronological month-end origins.
 
 The official private-data classical experiment is complete. Its tracked
 [experiment report](docs/experiments/classical-multi-horizon-evaluation.md)
-shows that no single model dominates every horizon. One-day performance is
-strongest; 14–60-day fixed-origin forecasts are weak and often have negative
-R². The error values remain labelled in raw meter units, and the reused
+shows that D+1 is the strongest horizon in the aggregate development results.
+D+3 to D+7 forecasts are progressively less reliable than D+1. They may remain
+useful as short-range research estimates, but uncertainty and error increase
+with horizon; this does not claim strict monotonic degradation for every model
+or every audit origin. Fixed-origin D+14 to D+60 forecasts are weak. No model
+dominates every horizon, and negative long-horizon R-squared results remain
+visible. These fixed-origin paths must not be confused with rolling one-day
+operation. The error values remain labelled in raw meter units, and the reused
 historical audit is not a fresh unseen test. No verified 2025 actuals are
 available. Detailed classical CSVs remain local and ignored. See
 [docs/classical-multi-horizon-forecasting.md](docs/classical-multi-horizon-forecasting.md)

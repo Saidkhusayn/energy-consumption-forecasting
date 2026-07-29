@@ -295,4 +295,6 @@ generated data.
   and does not override the failed development acceptance rules; the conclusion
   remains `residual_challenger_not_supported`, and no deployment artifact
   changed.
-- Phase B does not change the deployed model or create an operational forecast.
+- Phase B does not modify any tracked model artifact and does not deploy a
+  model or create an operational forecast. No challenger is promoted;
+  weather-free Linear Regression remains the supported D+1 model.

@@ -55,15 +55,28 @@ PHASE_B_FINAL_STATUS_PHRASES = (
     "no causal or consumer-level operational claim",
 )
 
+CLASSICAL_INTERPRETATION_PHRASES = (
+    "d+1 is the strongest horizon",
+    "d+3 to d+7 forecasts are progressively less reliable than d+1",
+    "short-range research estimates",
+    "uncertainty and error increase with horizon",
+    "does not claim strict monotonic degradation for every model or every audit origin",
+    "fixed-origin d+14 to d+60 forecasts are weak",
+    "no model dominates every horizon",
+    "negative long-horizon r-squared results remain visible",
+    "fixed-origin paths must not be confused with rolling one-day operation",
+)
+
 PRIMARY_STATUS_SECTIONS = (
     (
         "README.md",
         "## Classical Multi-Horizon Evaluation",
         "docs/experiments/classical-multi-horizon-evaluation.md",
         (
-            "no single model dominates every horizon",
-            "one-day performance is strongest",
-            "negative r²",
+            "d+1 is the strongest horizon",
+            "d+3 to d+7 forecasts are progressively less reliable than d+1",
+            "no model dominates every horizon",
+            "negative long-horizon r-squared results remain visible",
         ),
     ),
     (
@@ -71,9 +84,10 @@ PRIMARY_STATUS_SECTIONS = (
         "## Direct Multi-Horizon Classical Workflow",
         "experiments/classical-multi-horizon-evaluation.md",
         (
-            "no single model dominates every horizon",
-            "one-day performance is strongest",
-            "negative r²",
+            "d+1 is the strongest horizon",
+            "d+3 to d+7 forecasts are progressively less reliable than d+1",
+            "no model dominates every horizon",
+            "negative long-horizon r-squared results remain visible",
         ),
     ),
     (
@@ -197,6 +211,18 @@ STATUS_ONLY_SECTIONS = (
     ),
 )
 
+CLASSICAL_INTERPRETATION_SECTIONS = (
+    ("README.md", "## Classical Multi-Horizon Evaluation"),
+    (
+        "docs/forecasting-readiness.md",
+        "## Direct Multi-Horizon Classical Workflow",
+    ),
+    (
+        "docs/experiments/classical-multi-horizon-evaluation.md",
+        "## Interpretation",
+    ),
+)
+
 STALE_STATUS_PATTERNS = (
     re.compile(
         r"\bno official private-data(?: [a-z-]+){0,3} results"
@@ -288,6 +314,20 @@ def test_completed_experiment_sections_do_not_revert_to_pending_results(
 
 
 @pytest.mark.parametrize(
+    ("document_path", "heading"),
+    CLASSICAL_INTERPRETATION_SECTIONS,
+)
+def test_classical_sections_state_the_supported_horizon_interpretation(
+    document_path: str,
+    heading: str,
+) -> None:
+    normalized = _normalized(_section(_read(document_path), heading))
+
+    for phrase in CLASSICAL_INTERPRETATION_PHRASES:
+        assert phrase in normalized
+
+
+@pytest.mark.parametrize(
     ("document_path", "heading", "required_phrases"),
     PHASE_B_REGENERATION_STATUS_SECTIONS,
 )
@@ -302,3 +342,13 @@ def test_phase_b_status_sections_record_final_post_regeneration_state(
         assert pattern.search(normalized) is None
     for phrase in required_phrases:
         assert phrase in normalized
+
+
+def test_phase_b_final_status_does_not_presuppose_a_deployed_model() -> None:
+    section = _normalized(
+        _section(_read("docs/trend-residual-boosting.md"), "## Limitations")
+    )
+
+    assert "deployed model" not in section
+    assert "does not deploy a model" in section
+    assert "does not modify any tracked model artifact" in section

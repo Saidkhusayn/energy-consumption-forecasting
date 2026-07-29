@@ -186,6 +186,7 @@ def test_markdown_records_clean_provenance_contract_and_artifact_results() -> No
         input_filename="daily_system_consumption.csv",
         evaluation_date=date(2026, 7, 27),
     )
+    normalized_markdown = " ".join(markdown.split())
 
     assert f"Source commit: `{VALID_COMMIT}`" in markdown
     assert "Source working tree: `clean`" in markdown
@@ -197,6 +198,24 @@ def test_markdown_records_clean_provenance_contract_and_artifact_results() -> No
     assert "Actual values are joined only after predictions are generated" in markdown
     assert "R² may" in markdown
     assert "reused historical audit is not a fresh unseen test" in markdown
+    assert "D+1 is the strongest horizon" in normalized_markdown
+    assert (
+        "D+3 to D+7 forecasts are progressively less reliable than D+1"
+        in normalized_markdown
+    )
+    assert "short-range research estimates" in normalized_markdown
+    assert "uncertainty and error increase with horizon" in normalized_markdown
+    assert "strict monotonic degradation" in normalized_markdown
+    assert "Fixed-origin D+14 to D+60 forecasts are weak" in normalized_markdown
+    assert "No model dominates every horizon" in normalized_markdown
+    assert (
+        "negative long-horizon R-squared results remain visible"
+        in normalized_markdown
+    )
+    assert (
+        "must not be confused with rolling one-day operation"
+        in normalized_markdown
+    )
     assert "classical_predictions.csv" in markdown
     assert "horizon_mae_curve.png" in markdown
     assert "development" in markdown

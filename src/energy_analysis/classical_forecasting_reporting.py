@@ -593,6 +593,18 @@ rendered from the in-memory evaluation artifacts.
 
 {metric_table}
 
+## Interpretation
+
+D+1 is the strongest horizon in the aggregate development results. D+3 to D+7
+forecasts are progressively less reliable than D+1. They may remain useful as
+short-range research estimates, but uncertainty and error increase with
+horizon. This does not claim strict monotonic degradation for every model or
+every audit origin.
+
+Fixed-origin D+14 to D+60 forecasts are weak. No model dominates every horizon,
+and negative long-horizon R-squared results remain visible. These fixed-origin
+paths must not be confused with rolling one-day operation.
+
 ## Run Manifest
 
 {manifest_table}
